@@ -74,3 +74,69 @@
           description: GPIO to MQTT Publisher
           runtime_user: mqtt-gpio-binary-sensor
           groups: [gpio]
+
+# The app ships ha/sensor_availability.yaml.j2. It is opt-in via the
+# mqtt_gpio_binary_sensor_health mapping in inventory/host_vars/opus, so the
+# shop deployment is unaffected when it is absent or disabled.
+- name: Install the sensor availability Home Assistant package
+  hosts: opus
+  become: true
+  gather_facts: false
+  vars:
+    sensor_health: "{{ mqtt_gpio_binary_sensor_health | default({}) }}"
+    sensor_health_package_src: "{{ app_source }}/ha/sensor_availability.yaml.j2"
+    sensor_health_package_dest: /opt/homeassistant/packages/mqtt_gpio_binary_sensor_health.yaml
+  tasks:
+    - name: The app checkout is available for the Home Assistant package
+      ansible.builtin.assert:
+        that: app_source | length > 0
+        fail_msg: >-
+          Pass the mqtt-gpio-binary-sensor checkout as app_source (the deploy
+          workflow does this automatically; locally use
+          -e app_source=/path/to/mqtt-gpio-binary-sensor).
+      when: sensor_health.enabled | default(false) | bool
+      tags: [mqtt-gpio-binary-sensor, ha, config]
+    - name: Home Assistant packages directory exists
+      ansible.builtin.file:
+        path: "{{ sensor_health_package_dest | dirname }}"
+        state: directory
+        owner: suhlig
+        group: suhlig
+      when: sensor_health.enabled | default(false) | bool
+      tags: [mqtt-gpio-binary-sensor, ha, config]
+    - name: Sensor availability package is present
+      ansible.builtin.template:
+        src: "{{ sensor_health_package_src }}"
+        dest: "{{ sensor_health_package_dest }}"
+        owner: suhlig
+        group: suhlig
+        mode: "0644"
+        # The package contains Home Assistant's own Jinja; only the [[ ]] and
+        # [% %] placeholders are rendered by Ansible.
+        variable_start_string: "[["
+        variable_end_string: "]]"
+        block_start_string: "[%"
+        block_end_string: "%]"
+      vars:
+        sensor_health_name: "{{ sensor_health.name }}"
+        sensor_health_entity_id: "{{ sensor_health.entity_id }}"
+        sensor_health_notify_entity_id: "{{ sensor_health.notify_entity_id }}"
+        sensor_health_display_entity_id: "{{ sensor_health.display_entity_id | default('') }}"
+        sensor_health_unavailable_minutes: "{{ sensor_health.unavailable_minutes | default(15) }}"
+      when: sensor_health.enabled | default(false) | bool
+      notify: Home Assistant is restarted
+      tags: [mqtt-gpio-binary-sensor, ha, config]
+    - name: Sensor availability package is absent when disabled
+      ansible.builtin.file:
+        path: "{{ sensor_health_package_dest }}"
+        state: absent
+      when: not (sensor_health.enabled | default(false) | bool)
+      notify: Home Assistant is restarted
+      tags: [mqtt-gpio-binary-sensor, ha, config]
+  handlers:
+    - name: Home Assistant is restarted
+      community.docker.docker_container:
+        name: homeassistant
+        state: started
+        restart: true
+      tags: [mqtt-gpio-binary-sensor, ha, service]

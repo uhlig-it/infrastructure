@@ -60,3 +60,14 @@ esp32_mic_node_ha_notify_service: notify.mobile_app_iphone_15_pro_steffen
 # github-heartbeat: its HA package (dependency notifications) is installed by
 # playbooks/services/github-heartbeat.yml from the app checkout.
 github_heartbeat_ha_notify_service: notify.mobile_app_iphone_15_pro_steffen
+
+# mqtt-gpio-binary-sensor: its HA availability package is installed by
+# playbooks/services/mqtt-gpio-binary-sensor.yml. Setting display_entity_id
+# also enables the kiosk fallback that turns the screen off when the PIR dies.
+mqtt_gpio_binary_sensor_health:
+  enabled: true
+  name: pi5 PIR
+  entity_id: binary_sensor.pi5_pi5_gpio4_2
+  notify_entity_id: notify.iphone_15_steffen
+  display_entity_id: light.touchkio_ha_kiosk_display
+  unavailable_minutes: 15
