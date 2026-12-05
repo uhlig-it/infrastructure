@@ -3,7 +3,7 @@
 - **Status:** Proposed (open questions in [Open questions](#9-open-questions))
 - **Date:** 2026-12-04
 - **Decision owners:** Steffen Uhlig
-- **Related:** [`playbooks/fleet/metrics.yml`](../../playbooks/fleet/metrics.yml), [`roles/victoriametrics`](../../roles/victoriametrics), [`roles/shop-watchdog`](../../roles/shop-watchdog), [`docs/on-site-recovery.md`](../on-site-recovery.md)
+- **Related:** [`playbooks/fleet/metrics.yml`](../../playbooks/fleet/metrics.yml), [`roles/victoriametrics`](../../roles/victoriametrics), [`roles/node_exporter`](../../roles/node_exporter), [`roles/shop-watchdog`](../../roles/shop-watchdog), [`docs/on-site-recovery.md`](../on-site-recovery.md)
 
 ## 1. Context
 
@@ -89,7 +89,7 @@ Uptime Kuma on `opus` is not a substitute for the external check. It is internal
 
 ## 5. Starter alert set
 
-The service-level alerts depend on node_exporter exposing `--collector.systemd` and `--collector.textfile.directory`. The local `roles/node_exporter/` draft (currently untracked) configures both; the playbook still uses `prometheus.prometheus.node_exporter`. Resolve that before relying on `node_systemd_unit_state` or `node_textfile_mtime_seconds`, and verify the metrics are present on `pi5` and `shop`.
+The service-level alerts depend on node_exporter exposing `--collector.systemd` and `--collector.textfile.directory`. The local `roles/node_exporter/` configures both and has replaced `prometheus.prometheus.node_exporter` in `playbooks/fleet/metrics.yml`; the collection is no longer in `requirements.yml`, which also lifts its `requires_ansible` cap on ansible-core. What remains is to verify that `node_systemd_unit_state` and `node_textfile_mtime_seconds` are actually scraped on `pi5` and `shop`, since the exporter runs unprivileged.
 
 | Severity | Alert | Expression | For | Why |
 | --- | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ Uptime Kuma runs on `opus`, inside the same home and Tailscale environment. It i
 
 ### Risks
 
-- The systemd/textfile alerts will silently do nothing if the collector flags are missing or if the unprivileged node_exporter user cannot read systemd state. Verify the metrics before trusting the rules.
+- The systemd/textfile alerts will silently do nothing if the unprivileged `node-exp` user cannot read systemd state. `roles/node_exporter` enables both collectors, but that access is unverified; confirm `node_systemd_unit_state` and `node_textfile_mtime_seconds` before trusting the rules.
 - A Hetzner-wide outage takes both `soda` and `neon`; only the external check notices.
 - If Healthchecks.io is down, the dead-man's switch is down. A second external check at a different provider is possible but adds cost and complexity.
 - The phone/person SPOF is only partially solved by a second channel; response remains a social commitment.
@@ -200,13 +200,12 @@ Uptime Kuma runs on `opus`, inside the same home and Tailscale environment. It i
 1. **Placement:** accept `neon`, or keep it on `opus` for simplicity? The recommendation is `neon`.
 2. **Second channel:** email, Telegram or ntfy? Email is the lowest-friction independent channel; Telegram is better for a family group; ntfy is already used by Uptime Kuma.
 3. **Second recipient:** shared mailbox, Petra, or the iPad mini? This needs consent and a decision about who is expected to act.
-4. **node_exporter role:** finish and commit the local `roles/node_exporter/` draft (which enables the required collectors), or add the flags to `prometheus.prometheus.node_exporter`? The former also removes the collection's `requires_ansible` cap.
-5. **Escalation:** is best-effort delivery acceptable, or is a paid escalation service (PagerDuty, Opsgenie, Grafana OnCall) required for 24/7?
-6. **Alertmanager redundancy:** single instance on `neon` plus the external watchdog, or a two-node Alertmanager cluster (`neon` + `opus`) with gossip over Tailscale? Start single; revisit if the pipeline proves important enough.
+4. **Escalation:** is best-effort delivery acceptable, or is a paid escalation service (PagerDuty, Opsgenie, Grafana OnCall) required for 24/7?
+5. **Alertmanager redundancy:** single instance on `neon` plus the external watchdog, or a two-node Alertmanager cluster (`neon` + `opus`) with gossip over Tailscale? Start single; revisit if the pipeline proves important enough.
 
 ## 10. Implementation order
 
-1. Resolve the node_exporter collector prerequisite and verify `node_systemd_unit_state` and `node_textfile_mtime_seconds` on `pi5` and `shop`.
+1. Verify that `node_systemd_unit_state` and `node_textfile_mtime_seconds` are scraped on `pi5` and `shop`; the collector prerequisite is met by `roles/node_exporter`.
 2. Add `roles/vmalert` and `roles/alertmanager` (or one `roles/alerting`) with systemd units, pinned versions/checksums, config templates and `no_log` secrets.
 3. Deploy to `neon`; bind both services to loopback; point vmalert at `svc:metrics`; expose the UIs only over Tailscale.
 4. Configure Alertmanager receivers: HA webhook for the critical push, email/Telegram for the second channel, and the Watchdog webhook to Healthchecks.io.
