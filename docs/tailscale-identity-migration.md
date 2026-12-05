@@ -2,7 +2,7 @@
 
 Purpose: move the service fleet from user-owned Tailscale nodes to purpose tags, apply the tailnet policy from this repo, and make CI→`shop` work over Tailscale SSH. Decision record: [`docs/adr/0002-tailscale-identity-and-access.md`](adr/0002-tailscale-identity-and-access.md).
 
-Status: prepared, not yet applied. Read the disruption table in the ADR before starting.
+Status: applied on 2026-12-05 (policy applied, `shop` tagged and verified, then the full fleet converged). The phases below remain the procedure for new hosts, re-runs, and rollback. Read the disruption table in the ADR before starting.
 
 ## What is automated
 
