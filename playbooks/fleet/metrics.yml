@@ -45,7 +45,7 @@
   become: true
   gather_facts: true
   roles:
-    - role: prometheus.prometheus.node_exporter
+    - role: node_exporter
       vars:
         node_exporter_basic_auth_users:
           prometheus: "{{ node_exporter_password }}"

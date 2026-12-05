@@ -1,0 +1,6 @@
+- name: node exporter restarted
+  ansible.builtin.service:
+    name: node_exporter
+    state: restarted
+    daemon_reload: true
+  tags: [ systemd, service, restart ]

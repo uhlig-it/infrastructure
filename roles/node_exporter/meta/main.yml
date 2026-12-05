@@ -1,0 +1,17 @@
+galaxy_info:
+  description: Install Prometheus node_exporter with optional basic auth
+  author: Steffen Uhlig
+  license: MIT
+  min_ansible_version: "2.9"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+  galaxy_tags:
+    - node-exporter
+    - monitoring
+
+dependencies: []
