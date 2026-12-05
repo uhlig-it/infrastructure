@@ -16,9 +16,12 @@ node_exporter_telemetry_path: /metrics
 # shop-health write into. Kept at the path the previous vendor role used.
 node_exporter_textfile_dir: /var/lib/node_exporter
 
-# Collectors enabled on top of node_exporter's own defaults.
+# Collectors enabled on top of node_exporter's own defaults. textfile is
+# enabled by default too, but naming it keeps the intent explicit if upstream
+# ever flips that default.
 node_exporter_collector_flags:
   - "--collector.systemd"
+  - "--collector.textfile"
   - "--collector.textfile.directory={{ node_exporter_textfile_dir }}"
 
 # Users allowed to scrape, as {name: cleartext password}. Leave empty to expose
