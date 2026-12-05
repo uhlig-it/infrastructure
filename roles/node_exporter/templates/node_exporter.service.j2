@@ -1,0 +1,43 @@
+[Unit]
+Description=Prometheus Node Exporter
+Documentation=https://github.com/prometheus/node_exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ node_exporter_system_user }}
+Group={{ node_exporter_system_group }}
+
+{% set args = [node_exporter_binary_path]
+     + node_exporter_collector_flags
+     + ['--web.listen-address=' ~ node_exporter_web_listen_address,
+        '--web.telemetry-path=' ~ node_exporter_telemetry_path]
+     + (['--web.config.file=' ~ node_exporter_web_config]
+        if node_exporter_basic_auth_users | length > 0 else []) %}
+ExecStart={{ args | join(' ') }}
+
+SyslogIdentifier=node_exporter
+Restart=always
+RestartSec=5
+
+# Sandboxing. ProtectProc/ProcSubset are deliberately NOT set: the process and
+# procfs collectors have to see the host's processes and the full /proc tree.
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Read-only rather than yes, so the filesystem collector still reports /home
+# mounts on hosts that have them.
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

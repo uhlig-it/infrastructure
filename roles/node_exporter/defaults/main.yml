@@ -1,0 +1,61 @@
+## Prometheus node_exporter ------------------------------------------------------
+
+# Version of node_exporter to install.
+# Release asset: node_exporter-<version>.linux-<arch>.tar.gz
+node_exporter_version: 1.11.1
+
+node_exporter_binary_path: /usr/local/bin/node_exporter
+node_exporter_config_dir: /etc/node_exporter
+node_exporter_web_config: "{{ node_exporter_config_dir }}/web_config.yml"
+
+# Scraped by VictoriaMetrics over the tailnet; the same port on every host.
+node_exporter_web_listen_address: "0.0.0.0:9100"
+node_exporter_telemetry_path: /metrics
+
+# Read by the textfile collector, which is what mountinfo_metric and
+# shop-health write into. Kept at the path the previous vendor role used.
+node_exporter_textfile_dir: /var/lib/node_exporter
+
+# Collectors enabled on top of node_exporter's own defaults.
+node_exporter_collector_flags:
+  - "--collector.systemd"
+  - "--collector.textfile.directory={{ node_exporter_textfile_dir }}"
+
+# Users allowed to scrape, as {name: cleartext password}. Leave empty to expose
+# the exporter unauthenticated. node_exporter accepts only bcrypt hashes in its
+# web config, so the role hashes these at render time.
+node_exporter_basic_auth_users: {}
+
+# The hash salt is derived from the host name so that an unchanged password
+# renders the same hash. A random salt would rewrite web_config.yml on every
+# run and restart the exporter for nothing.
+node_exporter_bcrypt_salt: "{{ ('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890' | shuffle(seed=inventory_hostname) | join)[:22] }}"
+node_exporter_bcrypt_rounds: 9
+
+# The system account is named node-exp because that is what the vendor role
+# this replaces created; reusing it keeps the textfile directory ownership and
+# the running unit stable across the switch.
+node_exporter_system_user: node-exp
+node_exporter_system_group: node-exp
+
+## Release assets ---------------------------------------------------------------
+
+# node_exporter names its release assets after the Go architecture, not the
+# kernel's.
+node_exporter_arch_map:
+  i386: "386"
+  i686: "386"
+  x86_64: amd64
+  aarch64: arm64
+  armv6l: armv6
+  armv7l: armv7
+node_exporter_arch: "{{ node_exporter_arch_map[ansible_facts['architecture']] | default(ansible_facts['architecture'], true) }}"
+
+node_exporter_release_url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}"
+node_exporter_archive: "node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}.tar.gz"
+node_exporter_archive_url: "{{ node_exporter_release_url }}/{{ node_exporter_archive }}"
+# The release publishes one checksum file for every platform, so a version bump
+# needs no per-architecture checksum in this repo.
+node_exporter_checksums_url: "{{ node_exporter_release_url }}/sha256sums.txt"
+
+node_exporter_staging_dir: "/tmp/node_exporter-{{ node_exporter_version }}-{{ node_exporter_arch }}"

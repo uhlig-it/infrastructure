@@ -1,7 +1,7 @@
 ## Mount-namespace metric -----------------------------------------------------
 
 # Directory read by the node_exporter textfile collector. Defaults to the
-# value used by the prometheus.prometheus.node_exporter role.
+# value the local node_exporter role uses.
 mountinfo_metric_dir: "{{ node_exporter_textfile_dir | default('/var/lib/node_exporter') }}"
 
 # The script that refreshes the metric file.

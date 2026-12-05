@@ -1,0 +1,8 @@
+---
+# Rendered by Ansible. node_exporter accepts only bcrypt hashes here, so the
+# passwords from the vault are hashed at render time. The salt is derived from
+# the host name (see defaults) to keep repeated runs idempotent.
+basic_auth_users:
+{% for name, password in node_exporter_basic_auth_users.items() %}
+  {{ name }}: "{{ password | password_hash('bcrypt', node_exporter_bcrypt_salt, rounds=node_exporter_bcrypt_rounds) }}"
+{% endfor %}
