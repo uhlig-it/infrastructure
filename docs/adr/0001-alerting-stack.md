@@ -89,7 +89,7 @@ Uptime Kuma on `opus` is not a substitute for the external check. It is internal
 
 ## 5. Starter alert set
 
-The service-level alerts depend on node_exporter exposing `--collector.systemd` and `--collector.textfile.directory`. The local `roles/node_exporter/` configures both and has replaced `prometheus.prometheus.node_exporter` in `playbooks/fleet/metrics.yml`; the collection is no longer in `requirements.yml`, which also lifts its `requires_ansible` cap on ansible-core. What remains is to verify that `node_systemd_unit_state` and `node_textfile_mtime_seconds` are actually scraped on `pi5` and `shop`, since the exporter runs unprivileged.
+The service-level alerts depend on node_exporter exposing `--collector.systemd` and `--collector.textfile.directory`. The local `roles/node_exporter/` configures both and has replaced `prometheus.prometheus.node_exporter` in `playbooks/fleet/metrics.yml`; the collection is no longer in `requirements.yml`, which also lifts its `requires_ansible` cap on ansible-core. On `shop` (arm) and `pi5` (arm64) `node_scrape_collector_success` is 1 for both collectors and `node_systemd_unit_state` / `node_textfile_mtime_seconds` are scraped, so the unprivileged `node-exp` account can read systemd state. `pi5` had no exporter at all before that run, even though VictoriaMetrics already scraped `pi5:9100`.
 
 | Severity | Alert | Expression | For | Why |
 | --- | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ Uptime Kuma runs on `opus`, inside the same home and Tailscale environment. It i
 
 ### Risks
 
-- The systemd/textfile alerts will silently do nothing if the unprivileged `node-exp` user cannot read systemd state. `roles/node_exporter` enables both collectors, but that access is unverified; confirm `node_systemd_unit_state` and `node_textfile_mtime_seconds` before trusting the rules.
+- The systemd/textfile alerts silently do nothing if the unprivileged `node-exp` user cannot read systemd state. Confirmed working on `shop` and `pi5`; the eight hosts still on the vendor role (`soda`, `neon`, `opus`, `wordclock`, `hansahaus`, `fortcarsta`, `pascal`, `ha-kiosk`) stay unconfirmed until they run the local role.
 - A Hetzner-wide outage takes both `soda` and `neon`; only the external check notices.
 - If Healthchecks.io is down, the dead-man's switch is down. A second external check at a different provider is possible but adds cost and complexity.
 - The phone/person SPOF is only partially solved by a second channel; response remains a social commitment.
@@ -205,7 +205,7 @@ Uptime Kuma runs on `opus`, inside the same home and Tailscale environment. It i
 
 ## 10. Implementation order
 
-1. Verify that `node_systemd_unit_state` and `node_textfile_mtime_seconds` are scraped on `pi5` and `shop`; the collector prerequisite is met by `roles/node_exporter`.
+1. Done (2026-12-05) on `shop` and `pi5`: `node_systemd_unit_state` and `node_textfile_mtime_seconds` are scraped and both collectors report success. The other node exporters still run the vendor role and need the same run.
 2. Add `roles/vmalert` and `roles/alertmanager` (or one `roles/alerting`) with systemd units, pinned versions/checksums, config templates and `no_log` secrets.
 3. Deploy to `neon`; bind both services to loopback; point vmalert at `svc:metrics`; expose the UIs only over Tailscale.
 4. Configure Alertmanager receivers: HA webhook for the critical push, email/Telegram for the second channel, and the Watchdog webhook to Healthchecks.io.
