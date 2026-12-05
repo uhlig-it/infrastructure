@@ -41,6 +41,8 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Bound the job so a stalled Galaxy resolver cannot run for hours.
+    timeout-minutes: 30
     env:
       ANSIBLE_HOST_KEY_CHECKING: "False"
     steps:
@@ -63,11 +65,20 @@ jobs:
       - name: Install goreleaser
         if: ${{ hashFiles('app/go.mod') != '' }}
         run: go install github.com/goreleaser/goreleaser/v2@latest
+      - name: Set up Python
+        # Pin the interpreter so the ansible-core version below is stable;
+        # ubuntu-latest's python3 moved to 3.14 on 2026-11-15.
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7
+        with:
+          python-version: '3.14'
       - name: Install Ansible
+        # Versions are pinned in requirements-ci.txt so updates arrive as pull
+        # requests. That file also carries the bcrypt toolchain the node
+        # exporter's web config needs. The infra checkout is a subdirectory.
+        working-directory: infrastructure
         run: |
           python3 -m venv /tmp/ansible
-          # 2.22.0 hangs in ansible-galaxy; 2.21.6 is the last known-good.
-          /tmp/ansible/bin/pip install ansible-core==2.21.6
+          /tmp/ansible/bin/pip install -r requirements-ci.txt
       - name: Install collections and roles
         working-directory: infrastructure
         run: |

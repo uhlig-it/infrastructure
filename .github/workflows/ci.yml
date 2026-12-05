@@ -10,13 +10,25 @@ concurrency:
 jobs:
   syntax-check:
     runs-on: ubuntu-latest
+    # A stalled Galaxy resolver must fail fast instead of occupying a runner
+    # for hours (a 2.22-incompatible collection once burned 2h21m here).
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7
+      - name: Set up Python
+        # Pin the interpreter. ubuntu-latest's python3 moved from 3.12 to 3.14
+        # on 2026-11-15, which silently changed the ansible-core version pip
+        # picked.
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7
+        with:
+          python-version: '3.14'
       - name: Install Ansible
+        # Versions are pinned in requirements-ci.txt so updates arrive as pull
+        # requests. That file also carries the bcrypt toolchain the node
+        # exporter's web config needs.
         run: |
           python3 -m venv /tmp/ansible
-          # 2.22.0 hangs in ansible-galaxy; 2.21.6 is the last known-good.
-          /tmp/ansible/bin/pip install ansible-core==2.21.6
+          /tmp/ansible/bin/pip install -r requirements-ci.txt
       - name: Install collections and roles
         run: |
           /tmp/ansible/bin/ansible-galaxy collection install -r requirements.yml
