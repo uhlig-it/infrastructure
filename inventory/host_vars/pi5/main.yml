@@ -1,6 +1,9 @@
 ---
 ansible_user: suhlig
 
+# Tailscale identity.
+tailscale_tags: [tag:server]
+
 # mqtt-gpio-binary-sensor
 gpio_pin: GPIO4
 

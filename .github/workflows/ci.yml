@@ -33,12 +33,17 @@ jobs:
         run: |
           /tmp/ansible/bin/ansible-galaxy collection install -r requirements.yml
           /tmp/ansible/bin/ansible-galaxy role install -r requirements.yml
+      - name: Validate the Tailscale policy and API helper
+        run: |
+          python3 -m py_compile playbooks/fleet/files/tailscale_api.py
+          python3 playbooks/fleet/files/tailscale_api.py validate --policy playbooks/fleet/files/tailscale-policy.hujson
       - name: Syntax check every playbook
         # site.yml is a pure import list; playbooks/services/files/ holds
-        # config files, not playbooks.
+        # config files and playbooks/fleet/tasks/ holds task includes, not
+        # playbooks.
         run: |
           set -e
-          for pb in $(find playbooks -name '*.yml' ! -name 'site.yml' ! -path 'playbooks/services/files/*'); do
+          for pb in $(find playbooks -name '*.yml' ! -name 'site.yml' ! -path 'playbooks/services/files/*' ! -path 'playbooks/fleet/tasks/*'); do
             echo "== $pb"
             /tmp/ansible/bin/ansible-playbook --syntax-check "$pb"
           done

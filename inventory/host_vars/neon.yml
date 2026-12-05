@@ -1,6 +1,9 @@
 ---
 ansible_user: root
 
+# Tailscale identity.
+tailscale_tags: [tag:server]
+
 # Hosts kehrkraft, GoToSocial and uhlig.it. The speisehof.de and nowak-reisen.de
 # services, and neon's own baseline, moved to nowak-reisen/infrastructure.
 

@@ -1,0 +1,73 @@
+---
+# Applies playbooks/fleet/files/tailscale-policy.hujson through the Tailscale
+# API. The repo file is the source of truth: manual edits in the admin console
+# are overwritten by the next run. Requires vault_tailscale_api_token.
+- name: Apply the tailnet policy
+  hosts: localhost
+  gather_facts: false
+  vars:
+    tailscale_policy_file: "{{ playbook_dir }}/files/tailscale-policy.hujson"
+    tailscale_api_helper: "{{ playbook_dir }}/files/tailscale_api.py"
+    # Set to true for a dry run: ansible-playbook ... -e tailscale_api_check=true
+    tailscale_api_check: false
+  tasks:
+    - name: The Tailscale API token is configured
+      ansible.builtin.assert:
+        that:
+          - vault_tailscale_api_token is defined
+          - vault_tailscale_api_token | default('') | length > 0
+        fail_msg: >-
+          Set vault_tailscale_api_token in inventory/group_vars/all/secrets.yml.
+          See docs/tailscale-identity-migration.md.
+      tags: [tailscale, policy]
+
+    - name: The policy file is valid HuJSON
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ tailscale_api_helper }}"
+          - validate
+          - --policy
+          - "{{ tailscale_policy_file }}"
+      changed_when: false
+      tags: [tailscale, policy]
+
+    - name: Show the live-vs-desired policy diff (dry run)
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ tailscale_api_helper }}"
+          - diff-policy
+          - --policy
+          - "{{ tailscale_policy_file }}"
+          - --tailnet
+          - "{{ tailscale_tailnet | default('-') }}"
+      environment:
+        TAILSCALE_API_TOKEN: "{{ vault_tailscale_api_token }}"
+      register: tailscale_policy_diff
+      changed_when: false
+      when: tailscale_api_check | bool
+      tags: [tailscale, policy]
+
+    - name: Print the policy diff (dry run)
+      ansible.builtin.debug:
+        msg: "{{ tailscale_policy_diff.stdout_lines | default([]) }}"
+      when: tailscale_api_check | bool
+      tags: [tailscale, policy]
+
+    - name: Apply the policy (idempotent)
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ tailscale_api_helper }}"
+          - apply-policy
+          - --policy
+          - "{{ tailscale_policy_file }}"
+          - --tailnet
+          - "{{ tailscale_tailnet | default('-') }}"
+      environment:
+        TAILSCALE_API_TOKEN: "{{ vault_tailscale_api_token }}"
+        TAILSCALE_API_CHECK: "{{ '1' if tailscale_api_check | bool else '0' }}"
+      register: tailscale_policy_result
+      changed_when: "tailscale_policy_result.stdout | trim == 'changed'"
+      tags: [tailscale, policy]

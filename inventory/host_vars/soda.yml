@@ -1,4 +1,7 @@
 ---
 ansible_user: root
 
+# Tailscale identity.
+tailscale_tags: [tag:server]
+
 # Hosts Concourse (web + worker + Postgres) and VictoriaMetrics.

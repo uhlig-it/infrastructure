@@ -1,0 +1,43 @@
+---
+# One host: apply its desired tags, then merge its desired enabled routes.
+- name: Apply tags to {{ target_host }}
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ tailscale_api_helper }}"
+      - apply-tags
+      - --host
+      - "{{ target_host }}"
+      - --tags
+      - "{{ hostvars[target_host].tailscale_tags | join(',') }}"
+      - --tailnet
+      - "{{ tailscale_tailnet | default('-') }}"
+  environment:
+    TAILSCALE_API_TOKEN: "{{ vault_tailscale_api_token }}"
+    TAILSCALE_API_CHECK: "{{ '1' if tailscale_api_check | bool else '0' }}"
+  register: tailscale_tag_result
+  changed_when: "tailscale_tag_result.stdout | trim == 'changed'"
+
+- name: Ensure enabled routes for {{ target_host }}
+  when: >-
+    (hostvars[target_host].tailscale_routes | default([]) | length > 0)
+    or (hostvars[target_host].tailscale_exit_node | default(false) | bool)
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ tailscale_api_helper }}"
+      - ensure-routes
+      - --host
+      - "{{ target_host }}"
+      - --routes
+      - >-
+        {{ ((hostvars[target_host].tailscale_routes | default([]))
+        + (['0.0.0.0/0', '::/0'] if hostvars[target_host].tailscale_exit_node | default(false) | bool else []))
+        | join(',') }}
+      - --tailnet
+      - "{{ tailscale_tailnet | default('-') }}"
+  environment:
+    TAILSCALE_API_TOKEN: "{{ vault_tailscale_api_token }}"
+    TAILSCALE_API_CHECK: "{{ '1' if tailscale_api_check | bool else '0' }}"
+  register: tailscale_route_result
+  changed_when: "tailscale_route_result.stdout | trim == 'changed'"

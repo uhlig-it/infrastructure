@@ -1,2 +1,5 @@
 ---
 ansible_user: suhlig
+
+# Tailscale identity.
+tailscale_tags: [tag:appliance]

@@ -1,6 +1,9 @@
 ---
 ansible_user: suhlig
 
+# Tailscale identity.
+tailscale_tags: [tag:appliance]
+
 # env-sensors
 bme280_address: "0x77"
 location: wohnzimmer

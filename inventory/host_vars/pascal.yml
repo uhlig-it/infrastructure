@@ -1,8 +1,11 @@
 ---
 ansible_user: suhlig
 
-# A Tailscale Service host must be a tagged node; use the fleet tag like opus.
-tailscale_args: --accept-routes --advertise-tags=tag:server
+# A Tailscale Service host must be a tagged node. The tag is managed by the
+# fleet API playbooks from tailscale_tags; tailscale_up_skip is true, so the
+# role documents rather than applies it.
+tailscale_args: --accept-routes
+tailscale_tags: [tag:appliance]
 
 # OctoPrint is published as a Tailscale Service: Tailscale terminates TLS and
 # provisions/renews the certificate (see playbooks/fleet/tailscale.yml and
