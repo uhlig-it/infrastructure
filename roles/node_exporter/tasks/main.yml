@@ -10,6 +10,8 @@
   register: node_exporter_installed_version
   changed_when: false
   failed_when: false
+  # Read-only, and without it a --check run would think nothing is installed.
+  check_mode: false
   tags: [ install ]
 
 - name: Installed version is compared with the pinned one
@@ -47,6 +49,9 @@
     return_content: true
   register: node_exporter_checksums_raw
   when: not node_exporter_up_to_date
+  # uri does not run in check mode, but the checksum is needed to preview the
+  # download, so fetch it there too.
+  check_mode: false
   tags: [ install ]
 
 - name: Checksum for this architecture is looked up
