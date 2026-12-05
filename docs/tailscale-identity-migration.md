@@ -1,0 +1,242 @@
+# Runbook: Tailscale identity migration
+
+Purpose: move the service fleet from user-owned Tailscale nodes to purpose tags, apply the tailnet policy from this repo, and make CI→`shop` work over Tailscale SSH. Decision record: [`docs/adr/0002-tailscale-identity-and-access.md`](adr/0002-tailscale-identity-and-access.md).
+
+Status: prepared, not yet applied. Read the disruption table in the ADR before starting.
+
+## What is automated
+
+| Change | Automation |
+| --- | --- |
+| Tailnet policy (`tagOwners`, `autoApprovers`, `acls`, `ssh`) | `playbooks/fleet/tailscale_policy.yml` |
+| Device tags (`tailscale_tags` host_vars) | `playbooks/fleet/tailscale_tags.yml` |
+| Enabled subnet routes (`tailscale_routes` host_vars) | `playbooks/fleet/tailscale_tags.yml` |
+| `pascal`'s `svc:octoprint` re-publish | `playbooks/fleet/tailscale.yml --limit pascal --tags service` |
+| Idempotency | `playbooks/fleet/files/tailscale_api.py` compares desired/current and prints `changed`/`unchanged` |
+
+The helper uses the Tailscale API:
+
+- `GET/POST /api/v2/tailnet/{tailnet}/acl`
+- `POST /api/v2/device/{deviceID}/tags`
+- `GET/POST /api/v2/device/{deviceID}/routes`
+
+The policy file is the source of truth. Any manual edit in the admin console is overwritten by the next run.
+
+## Manual work that remains
+
+1. Create the Tailscale API token and put it in the vault (one-time, below).
+2. Have physical or console access to `shop` while you tag it, in case the subnet route or Tailscale SSH policy needs a correction.
+3. Re-run the CI deploy to `shop` to prove the `tag:ci` path end-to-end.
+4. If `svc:octoprint` does not auto-approve after the tag move, clear and re-publish it (commands below).
+
+Everything else is idempotent playbook work.
+
+## Prerequisites
+
+### API token
+
+1. Open <https://login.tailscale.com/admin/settings/keys> and create an API access token with permission to manage the ACL, device tags, and device routes. Tailscale caps API access tokens at 90 days; rotate before expiry.
+2. Add it to the vault as `vault_tailscale_api_token`:
+
+   ```command
+   $ ansible-vault edit inventory/group_vars/all/secrets.yml
+   ```
+
+   ```yaml
+   vault_tailscale_api_token: tskey-api-...
+   ```
+
+3. Confirm the vault password is available:
+
+   ```command
+   $ echo "$ANSIBLE_VAULT_PASSWORD_FILE"
+   $ ansible-vault view inventory/group_vars/all/secrets.yml | grep -c vault_tailscale_api_token
+   ```
+
+### Desired state review
+
+- Policy: `playbooks/fleet/files/tailscale-policy.hujson`
+- Tags/routes: `inventory/host_vars/*` (`tailscale_tags`, `tailscale_routes`)
+- The token lives in the vault; it is never logged.
+
+## Phase 0: dry run
+
+The helper supports a dry run through `TAILSCALE_API_CHECK=1`; the playbooks expose it as `tailscale_api_check=true`.
+
+```command
+$ ansible-playbook playbooks/fleet/tailscale_policy.yml -e tailscale_api_check=true
+
+$ ansible-playbook playbooks/fleet/tailscale_tags.yml \
+    -e tailscale_api_check=true \
+    -e '{"tailscale_tag_targets": ["pi5", "wordclock", "ha-kiosk", "hansahaus", "fortcarsta"]}'
+```
+
+Expected: `unchanged`/`would-change` from the helper, no changes on the hosts. If the policy reports `would-change`, review the diff before continuing; the first apply will overwrite the current policy.
+
+## Phase 1: apply the policy
+
+```command
+$ ansible-playbook playbooks/fleet/tailscale_policy.yml
+```
+
+This adds `tag:appliance`, `tag:subnet-router`, and `tag:exit-node`; adds the route/exit-node auto-approvers; adds `tag:appliance` to `svc:octoprint`; and adds the admin/CI tag SSH rules. It does not move any device yet.
+
+If the API rejects the policy, the helper prints the validation error and exits non-zero. Fix the file and rerun; no device state changed.
+
+## Phase 2: low-risk tags
+
+These hosts do not run Tailscale SSH, advertise routes, or publish services. Tagging them is identity/ownership only; key-based SSH continues.
+
+```command
+$ ansible-playbook playbooks/fleet/tailscale_tags.yml \
+    -e '{"tailscale_tag_targets": ["pi5", "wordclock", "ha-kiosk", "hansahaus", "fortcarsta"]}'
+```
+
+Verify:
+
+```command
+$ tailscale status | grep -E 'pi5|wordclock|ha-kiosk|hansahaus|fortcarsta'
+$ ssh pi5 true && ssh wordclock true && ssh hansahaus true && ssh fortcarsta true
+$ ssh pi@ha-kiosk true   # if your key is authorized on the kiosk's pi account
+```
+
+Expected: the devices show `tagged-devices`; key-based SSH works. No Tailscale SSH rules are involved because `RunSSH` is false on all five.
+
+## Phase 3: `pascal` (service approval)
+
+`pascal` moves from `tag:server` to `tag:appliance`. The policy already auto-approves `svc:octoprint` for both tags, so this is the safe order.
+
+```command
+$ ansible-playbook playbooks/fleet/tailscale_tags.yml \
+    -e '{"tailscale_tag_targets": ["pascal"]}'
+```
+
+Verify the service:
+
+```command
+$ ssh pascal 'tailscale serve status'
+$ curl -fsSI https://octoprint.tailnet-204f.ts.net/
+```
+
+If the service is unapproved (DNS resolves, connections time out), clear and re-publish:
+
+```command
+$ ssh pascal 'sudo tailscale serve clear svc:octoprint'
+$ ansible-playbook playbooks/fleet/tailscale.yml --limit pascal --tags service
+```
+
+`--tags service` runs only the service publish task; it does not upgrade Tailscale on the host.
+
+## Phase 4: `shop` (the high-impact step)
+
+Do this with physical or console access available. The route approval and the Tailscale SSH policy are the two things that can go wrong.
+
+```command
+$ ansible-playbook playbooks/fleet/tailscale_tags.yml \
+    -e '{"tailscale_tag_targets": ["shop"]}'
+```
+
+Immediately verify:
+
+```command
+$ tailscale status | grep shop
+$ ssh shop 'hostname'
+$ ping -c 1 192.168.1.2
+$ curl -fsSI http://192.168.1.10/   # 401 is fine; it proves the route
+```
+
+Expected:
+
+- `shop` shows `tagged-devices`.
+- `ssh shop` works as admin through Tailscale SSH (the admin rule targets `tag:server`).
+- `ping`/`curl` to `192.168.1.0/24` works: the route is advertised and enabled. The `tailscale_tags` playbook's `ensure-routes` task sets `192.168.1.0/24` as enabled; the policy auto-approver covers re-advertisements.
+
+If `ssh shop` fails:
+
+- Try the key-based LAN fallback: `ssh suhlig@192.168.1.2` (needs the route).
+- Check the policy's `tag:ci`/`autogroup:admin` → `tag:server` rules and `users`. Re-apply the policy.
+- If the route is missing, approve it in the admin console (Machines → shop → route `192.168.1.0/24`) and re-check. If the route is no longer advertised, the local `--advertise-routes` setting was lost; restore it with `sudo tailscale set --advertise-routes=192.168.1.0/24` on `shop`.
+
+### CI verification
+
+Re-run the failed mqtt-blink1 deploy job (or wait for the next deploy after the Blink1 is back):
+
+```command
+$ gh run rerun 47549669639 --repo uhlig-it/mqtt-blink1 --failed
+```
+
+The important part is that the Ansible connection succeeds as `suhlig` over Tailscale SSH from the `tag:ci` runner. If the Blink1 device is not attached, the playbook still reaches that final service check and fails there; the SSH/policy path is proven by the tasks before it.
+
+## Phase 5: final verification
+
+```command
+$ ansible-playbook playbooks/fleet/tailscale_policy.yml
+$ ansible-playbook playbooks/fleet/tailscale_tags.yml
+```
+
+Both should report `unchanged` for every host. A second run that still reports `changed` means drift or a policy comparison problem; inspect the helper output before continuing.
+
+```command
+$ tailscale status | grep -E 'shop|pi5|wordclock|ha-kiosk|hansahaus|fortcarsta|pascal'
+$ ssh shop true
+$ ssh suhlig@192.168.1.2 true
+$ curl -fsSI https://octoprint.tailnet-204f.ts.net/
+```
+
+## Rollback
+
+### A device back to user ownership
+
+Tags cannot be removed by the admin console while they are the device's only identity. Re-authenticate as the user on the host:
+
+```command
+$ ssh <host> 'sudo tailscale login'
+```
+
+Complete the login URL as `suhlig`. The node key changes, the Tailscale IP stays, and the route/service approvals need re-checking. For `shop`, verify `192.168.1.0/24` and `ssh shop` afterwards.
+
+If the host is unreachable, use the admin console to add a temporary tag or reassign tags; do not leave a tagged device without an owner if you intend to remove it.
+
+### The policy
+
+The policy file is the source of truth. To roll back:
+
+```command
+$ git revert <commit>
+$ ansible-playbook playbooks/fleet/tailscale_policy.yml
+```
+
+The admin console's policy history is a secondary reference, but do not rely on editing there; the next playbook run overwrites it.
+
+### Routes and services
+
+- Re-enable the route in the admin console or let `ensure-routes` run again.
+- Re-publish `svc:octoprint` with the clear/re-publish sequence above.
+
+## Disruptions to expect
+
+- `shop`: possible temporary loss of `192.168.1.0/24` until the route is re-approved/enabled; Tailscale SSH to `shop` can fail until the tag rules are correct; key-based LAN SSH depends on the route.
+- `pascal`: `svc:octoprint` can be temporarily unapproved; the OctoPrint backend keeps running.
+- Other tagged hosts: brief reconnect and owner-label change; key-based SSH and CI continue.
+- Running `playbooks/site.yml` instead of the narrow playbooks can upgrade Tailscale and restart `tailscaled` across the fleet; use it only when you intend that.
+
+## Token rotation
+
+The API token expires after at most 90 days. The creation date is recorded in `inventory/group_vars/all/main.yml` as `tailscale_api_token_created`. The `Tailscale token reminder` workflow runs weekly, reads that date, and opens (or refreshes) a `Rotate the Tailscale API token` issue once the token is 75 days old; it closes the issue once the recorded date shows a fresh token. Check it by hand at any time:
+
+```command
+$ python3 playbooks/fleet/files/tailscale_token_age.py --group-vars inventory/group_vars/all/main.yml
+$ python3 playbooks/fleet/files/tailscale_token_age.py --group-vars inventory/group_vars/all/main.yml --fail-when-due
+```
+
+To rotate:
+
+1. Create a new token in the admin console.
+2. Update `vault_tailscale_api_token` with `ansible-vault edit`, and set `tailscale_api_token_created` in `inventory/group_vars/all/main.yml` to the new date.
+3. Run `ansible-playbook playbooks/fleet/tailscale_policy.yml -e tailscale_api_check=true` to confirm the new token works.
+4. Revoke the old token in the admin console.
+5. Commit the updated date so the reminder tracks the new token.
+
+If the token is missing or expired, the playbooks fail at the assert/API call with a clear message; no host state is changed.
+
+The pattern generalizes to other dated secrets: record the issued date, check the age in a scheduled workflow, and open an issue before expiry. The Tailscale console also shows each token's expiry on its Keys page, which is the secondary check if notifications are ever missed.

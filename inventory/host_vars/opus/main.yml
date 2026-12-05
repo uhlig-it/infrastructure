@@ -1,6 +1,13 @@
 ---
 ansible_user: suhlig
 
+# Tailscale identity and roles.
+tailscale_tags: [tag:server, tag:subnet-router, tag:exit-node]
+tailscale_routes: [192.168.10.0/24]
+# Keep the exit node enabled when the tags change: the routes API enables the
+# exit node by enabling 0.0.0.0/0 and ::/0, which opus already advertises.
+tailscale_exit_node: true
+
 # Home server: subnet router for the 192.168.10.0/24 LAN and the tailnet exit node.
 tailscale_args: --advertise-routes=192.168.10.0/24 --advertise-exit-node --accept-dns=true --accept-routes --operator=suhlig
 

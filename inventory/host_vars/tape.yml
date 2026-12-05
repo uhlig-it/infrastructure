@@ -7,3 +7,5 @@
 # For that test, passwordless sudo was enabled for suhlig
 # (`/etc/sudoers.d/suhlig`, NOPASSWD: ALL) — revisit whether that stays.
 ansible_user: suhlig
+
+# Personal laptop: intentionally user-owned, no tailscale_tags.

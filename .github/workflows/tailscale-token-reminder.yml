@@ -1,0 +1,83 @@
+name: Tailscale token reminder
+
+# Opens an issue before the Tailscale API token expires, and closes it once the
+# token is fresh again. The creation date is recorded in
+# inventory/group_vars/all/main.yml as `tailscale_api_token_created`.
+on:
+  schedule:
+    # Mondays at 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  token-age:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute the token age
+        id: age
+        run: >-
+          python3 playbooks/fleet/files/tailscale_token_age.py
+          --group-vars inventory/group_vars/all/main.yml
+          --github-output
+
+      - name: Remind in an issue when rotation is due
+        if: steps.age.outputs.state == 'due' || steps.age.outputs.state == 'expired'
+        uses: actions/github-script@v7
+        env:
+          STATE: ${{ steps.age.outputs.state }}
+          AGE: ${{ steps.age.outputs.age }}
+          EXPIRES: ${{ steps.age.outputs.expires }}
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const title = 'Rotate the Tailscale API token';
+            const body = [
+              `The Tailscale API token in \`vault_tailscale_api_token\` is **${process.env.STATE}**.`,
+              '',
+              `- Age: ${process.env.AGE} days`,
+              `- Expires: ${process.env.EXPIRES}`,
+              '',
+              'Rotate it following `docs/tailscale-identity-migration.md` (Token rotation):',
+              '1. Create a new token in the admin console.',
+              '2. Update `vault_tailscale_api_token` and set `tailscale_api_token_created` to the new date.',
+              '3. Run the policy dry run to confirm the new token works.',
+              '4. Revoke the old token and commit the updated date.',
+            ].join('\n');
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const existing = open.find((issue) => issue.title === title && !issue.pull_request);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number, body,
+              });
+            } else {
+              await github.rest.issues.create({ owner, repo, title, body });
+            }
+
+      - name: Close the reminder when the token is fresh
+        if: steps.age.outputs.state == 'ok'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const title = 'Rotate the Tailscale API token';
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            for (const issue of open.filter((i) => i.title === title && !i.pull_request)) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number, body: 'Token rotated; closing this reminder.',
+              });
+              await github.rest.issues.update({
+                owner, repo, issue_number: issue.number, state: 'closed',
+              });
+            }

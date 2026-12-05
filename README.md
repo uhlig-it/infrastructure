@@ -29,7 +29,7 @@ This repo is public, so the workflow can check it out from the calling repo with
 - `inventory/hosts.yml` — the single source of truth for machines and groups.
 - `inventory/group_vars/`, `inventory/host_vars/` — variables, including the one vault.
 - `playbooks/machines/` — host provisioning, one file per host or machine group.
-- `playbooks/fleet/` — cross-host concerns (`tailscale`, `metrics`).
+- `playbooks/fleet/` — cross-host concerns (`tailscale`, `tailscale_policy`, `tailscale_tags`, `metrics`).
 - `playbooks/services/` — application deployments, one file per service.
 - `playbooks/site.yml` — runs everything.
 - `roles/` — host-specific roles that are not shared library.
@@ -43,6 +43,19 @@ $ ansible-playbook playbooks/site.yml --check
 $ ansible-playbook playbooks/machines/opus.yml
 $ ansible-playbook playbooks/services/kehrkraft.yml
 ```
+
+## Tailscale identity
+
+Device tags, the tailnet policy, and enabled subnet routes are declared in this repo and applied through the Tailscale API. The policy file is `playbooks/fleet/files/tailscale-policy.hujson`; host tags and routes live in `inventory/host_vars/*`.
+
+```command
+$ ansible-playbook playbooks/fleet/tailscale_policy.yml -e tailscale_api_check=true
+$ ansible-playbook playbooks/fleet/tailscale_policy.yml
+$ ansible-playbook playbooks/fleet/tailscale_tags.yml -e tailscale_api_check=true
+$ ansible-playbook playbooks/fleet/tailscale_tags.yml
+```
+
+The API token is the `vault_tailscale_api_token` secret. See [`docs/adr/0002-tailscale-identity-and-access.md`](docs/adr/0002-tailscale-identity-and-access.md) and [`docs/tailscale-identity-migration.md`](docs/tailscale-identity-migration.md).
 
 ## Secrets
 
@@ -62,6 +75,8 @@ $ export ANSIBLE_VAULT_PASSWORD_FILE=~/.ansible-vault-password
 ```
 
 In CI, the reusable deploy workflow writes the `vault_password` secret to a file and points `$ANSIBLE_VAULT_PASSWORD_FILE` at it.
+
+The `vault_tailscale_api_token` secret is separate: the Tailscale API playbooks use it to apply the tailnet policy, device tags, and routes. Create it in the admin console's Keys page and rotate it before its 90-day expiry; see the [identity runbook](docs/tailscale-identity-migration.md).
 
 ## SSH access
 

@@ -1,0 +1,34 @@
+---
+# Applies Tailscale device tags and enabled subnet routes from host_vars
+# (tailscale_tags, tailscale_routes) through the Tailscale API. Idempotent.
+# Requires vault_tailscale_api_token.
+- name: Apply Tailscale tags and routes
+  hosts: localhost
+  gather_facts: false
+  vars:
+    tailscale_api_helper: "{{ playbook_dir }}/files/tailscale_api.py"
+    tailscale_api_check: false
+    # Override to roll out in phases, e.g.:
+    #   -e '{"tailscale_tag_targets": ["pi5", "wordclock"]}'
+    tailscale_tag_targets: "{{ groups['all'] }}"
+  tasks:
+    - name: The Tailscale API token is configured
+      ansible.builtin.assert:
+        that:
+          - vault_tailscale_api_token is defined
+          - vault_tailscale_api_token | default('') | length > 0
+        fail_msg: >-
+          Set vault_tailscale_api_token in inventory/group_vars/all/secrets.yml.
+          See docs/tailscale-identity-migration.md.
+      tags: [tailscale, tags, routes]
+
+    - name: Apply tags and routes per host
+      ansible.builtin.include_tasks: tasks/tailscale_device.yml
+      loop: "{{ tailscale_tag_targets | sort }}"
+      loop_control:
+        loop_var: target_host
+        label: "{{ target_host }}"
+      when:
+        - hostvars[target_host].tailscale_tags is defined
+        - hostvars[target_host].tailscale_tags | length > 0
+      tags: [tailscale, tags, routes]

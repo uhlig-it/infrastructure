@@ -5,6 +5,16 @@ timezone: Europe/Berlin
 # Tailscale defaults. Per-host overrides live in inventory/host_vars/.
 tailscale_up_skip: true
 tailscale_args: --accept-routes
+# Tailnet name for the Tailscale API playbooks; "-" is the default tailnet of
+# the API token.
+tailscale_tailnet: "-"
+
+# Tailscale API token age. Tailscale caps API tokens at 90 days. Record the
+# creation date here when you rotate; the weekly token-reminder workflow reads
+# it and opens an issue before expiry.
+tailscale_api_token_created: "2026-12-05"
+tailscale_api_token_rotate_after_days: 75
+tailscale_api_token_expire_days: 90
 
 # Public half of the vault's `github.ssh_key`. `playbooks/fleet/deploy_key.yml`
 # installs it into each host's `authorized_keys` for the host's `ansible_user`

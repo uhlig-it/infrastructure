@@ -1,0 +1,118 @@
+// Tailnet policy for uhlig.it.
+//
+// Source of truth: this file is applied by
+// playbooks/fleet/tailscale_policy.yml through the Tailscale API. Manual edits
+// in the admin console are overwritten on the next run.
+//
+// Vocabulary:
+//   tag:server         general-purpose service host (services come and go)
+//   tag:appliance      fixed-purpose device, managed as a unit
+//   tag:subnet-router  advertises a subnet route
+//   tag:exit-node      advertises itself as an exit node
+//   tag:ci             ephemeral CI deploy runner (source-only; never a dst)
+//
+// Reachability is a rule property: src selects who, dst selects where. A host
+// is not "reachable by CI" because it carries a tag; it is reachable because a
+// rule names tag:ci as the source.
+
+{
+	"tagOwners": {
+		"tag:server":        ["autogroup:admin"],
+		"tag:appliance":     ["autogroup:admin"],
+		"tag:subnet-router": ["autogroup:admin"],
+		"tag:exit-node":     ["autogroup:admin"],
+		"tag:ci":            ["autogroup:admin"]
+	},
+
+	"autoApprovers": {
+		// Shop (192.168.1.0/24) and opus (192.168.10.0/24) are the current
+		// subnet routers. The auto-approver covers future re-advertisements.
+		"routes": {
+			"192.168.1.0/24":  ["tag:subnet-router"],
+			"192.168.10.0/24": ["tag:subnet-router"]
+		},
+		"exitNode": ["tag:exit-node"],
+		"services": {
+			"svc:metrics":   ["tag:server"],
+			"svc:ha":        ["tag:server"],
+			"svc:unifi":     ["tag:server"],
+			"svc:status":    ["tag:server"],
+			"svc:concourse": ["tag:server"],
+			// pascal publishes OctoPrint. Keep tag:server during the
+			// transition and add tag:appliance for the new identity.
+			"svc:octoprint": ["tag:server", "tag:appliance"],
+			"svc:paseo":     ["tag:server"]
+		}
+	},
+
+	// Catch-all network ACL: keep the existing model. Tightening it is a
+	// separate change; the public-listener audit tracks the exposed services.
+	"acls": [
+		{
+			"action": "accept",
+			"src":    ["*"],
+			"dst":    ["*:*"]
+		}
+	],
+
+	"ssh": [
+		// Personal devices: a member may SSH to their own devices. Tagged
+		// devices do not match autogroup:self and use the tag rules below.
+		{
+			"action": "accept",
+			"src":    ["autogroup:members"],
+			"dst":    ["autogroup:self"],
+			"users":  ["autogroup:nonroot", "root"]
+		},
+
+		// Admins to general-purpose servers. autogroup:nonroot covers
+		// suhlig; root remains for the Hetzner hosts until they are migrated
+		// to suhlig.
+		{
+			"action": "accept",
+			"src":    ["autogroup:admin"],
+			"dst":    ["tag:server"],
+			"users":  ["autogroup:nonroot", "root"]
+		},
+
+		// Server-to-server root (existing rule).
+		{
+			"action": "accept",
+			"src":    ["tag:server"],
+			"dst":    ["tag:server"],
+			"users":  ["root"]
+		},
+
+		// CI deploys. The union is transitional: root on neon/soda,
+		// suhlig on shop. Drop root once suhlig is standardized.
+		{
+			"action": "accept",
+			"src":    ["tag:ci"],
+			"dst":    ["tag:server"],
+			"users":  ["root", "suhlig"]
+		},
+
+		// Appliance access is future-facing: no appliance runs Tailscale SSH
+		// today. suhlig is the target; pi remains for ha-kiosk until it is
+		// migrated.
+		{
+			"action": "accept",
+			"src":    ["autogroup:admin"],
+			"dst":    ["tag:appliance"],
+			"users":  ["suhlig", "pi"]
+		},
+		{
+			"action": "accept",
+			"src":    ["tag:ci"],
+			"dst":    ["tag:appliance"],
+			"users":  ["suhlig"]
+		}
+	],
+
+	"nodeAttrs": [
+		{
+			"target": ["autogroup:members"],
+			"attr":   ["funnel"]
+		}
+	]
+}

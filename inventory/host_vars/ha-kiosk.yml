@@ -3,3 +3,7 @@
 # login live there, so it is managed as `pi` rather than the fleet-standard
 # `suhlig` (see inventory/group_vars/raspberry_pi.yml).
 ansible_user: pi
+
+# Tailscale identity. The kiosk is managed as pi; the appliance SSH rule allows
+# both suhlig and pi.
+tailscale_tags: [tag:appliance]
