@@ -17,11 +17,9 @@ Tailscale SSH is a second gate. Even when the network ACL permits packets to por
 
 **Tagged → user-owned is not allowed.** That is the reason CI cannot use Tailscale SSH to `shop` today: the CI runner is an ephemeral, OAuth-minted `tag:ci` node, while `shop` is owned by `suhlig@`.
 
-### Historical note: why `--ssh` is on shop
+### State at the time of the decision
 
-`shop` enabled Tailscale SSH on 2026-09-18 (commit `ae7cd0d` in the archived `uhlig-it/shop` repo). The same day, the shop Pi came back after a 7.4-day outage (2026-09-11 to 2026-09-18), and the shell history shows `tailscale ssh shop` attempts immediately before the commit. The rationale was never written down. The evidence points to identity-based access during outage recovery: no SSH key distribution, and access from any tailnet device. This ADR records that reason so it is not lost; it is not a claim that the decision was made after a formal evaluation.
-
-### Current state
+The snapshot the decision started from; the history of `shop`'s Tailscale SSH choice is in the [migration runbook](../tailscale-identity-migration.md#why-shop-has-tailscale-ssh).
 
 - `neon`, `soda`, `opus`, and `pascal` are `tag:server`. `neon` and `soda` run Tailscale SSH; `opus` and `pascal` use key-based SSH.
 - `shop` is user-owned and runs Tailscale SSH. CI reaches the other hosts with keys, but cannot reach `shop`.
@@ -89,7 +87,7 @@ Rejected because it is a workaround for the identity model, not the model itself
 - It does not converge with the Hetzner hosts, which already use tags.
 - `soda` already has Concourse on `2222`, so the design is not fleet-portable.
 
-The security review found A2 defensible as an interim but inferior to tagging. Tagging removes the second daemon, the port, and the static key path.
+A2 is defensible as an interim but inferior to tagging: tagging removes the second daemon, the port, and the static key path.
 
 ### Tag by access user (`root`/`suhlig`/`pi`)
 
@@ -122,7 +120,7 @@ Rejected. It re-authenticates the node, requires local access and auth keys, and
 - **`tailscale_up_skip`:** the Ansible role still does not apply tags; the API playbooks do. If the skip is ever removed, the role will use the same `tailscale_tags` values.
 - **Transition:** `tag:ci` → `tag:server` allows both `root` and `suhlig` until the Hetzner hosts are standardized on `suhlig`. The target is a single `suhlig` user.
 
-## 6. Security review
+## 6. Security properties and risks
 
 - **No second listener:** the tag-based path uses Tailscale SSH; there is no extra `sshd`, no 2222, and no CI-only key file on the host.
 - **Tailscale best practice:** tags for non-human service devices; tagged→tagged SSH for CI; explicit `users`; no `autogroup:nonroot` on tag destinations. The policy follows that model.
@@ -131,28 +129,11 @@ Rejected. It re-authenticates the node, requires local access and auth keys, and
 - **Static keys:** the CI deploy key remains for key-based hosts and break-glass access. The tag migration removes the need for it on `shop`'s Tailscale SSH path, but does not remove the key itself.
 - **Source of truth:** because the API helper overwrites the policy, any emergency admin-console edit must be folded back into `tailscale-policy.hujson` before the next run.
 
-## 7. Migration
+## 7. Implementation
 
-The rollout is in [`docs/tailscale-identity-migration.md`](../tailscale-identity-migration.md):
+The rollout, verification and rollback procedure is in [`docs/tailscale-identity-migration.md`](../tailscale-identity-migration.md). Follow-ups that are not part of this decision are recorded there as well.
 
-1. Create the API token and store it in the vault.
-2. Dry-run the policy and tags.
-3. Apply the policy.
-4. Tag the low-risk hosts and verify.
-5. Move `pascal` and verify `svc:octoprint`.
-6. Tag `shop` last, verify the subnet route and admin SSH, then test CI.
-
-The runbook also covers rollback: re-authenticate as `suhlig` to remove tags, then re-check the route and service approvals.
-
-## 8. Open questions
-
-- When do we create `suhlig` on `neon`/`soda` and on `ha-kiosk`, and drop `root`/`pi` from the SSH rules?
-- Do we replace the catch-all ACL with explicit grants once the tags are stable?
-- Should `tag:ci` be renamed to `tag:deployer`? The name is a convention; `tag:ci` is source-only and the policy comments document that.
-- Should the CI runners use a dedicated `ci-deploy` OS user instead of `suhlig`?
-- Add `sshTests` once the tags are applied and every destination has an instance; the policy currently relies on the runbook verification.
-
-## 9. References
+## 8. References
 
 - Tailscale SSH, tags, and policy syntax: <https://tailscale.com/kb/1193/tailscale-ssh>, <https://tailscale.com/kb/1068/tags>, <https://tailscale.com/kb/1337/policy-syntax>.
 - Tailscale API: `GET/POST /api/v2/tailnet/{tailnet}/acl`, `POST /api/v2/device/{deviceID}/tags`, `GET/POST /api/v2/device/{deviceID}/routes`.
