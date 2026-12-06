@@ -19,6 +19,8 @@ The first entry forwards every topic in both directions. The bridge authenticate
 
 That is broader than the shop needs, and it undermines the keypad PIN decision in [ADR 0003](0003-keypad-pin-entry.md): a compromised shop Pi can use the bridge credential to publish `DISARM` directly to `werkstatt/alarm/cmnd`, bypassing the PIN validation. The keypad reader is specified to connect directly to `opus` with its own credential, but the bridge remains a broad path from the same untrusted host. The same bridge also forwards the alarm's command and event topics to the shop, so the shop Pi can read alarm audit events and publish into the alarm namespace.
 
+ADR 0003 accepts the direct keypad connection as a deliberate exception to the shop-broker rule for v1. This ADR should decide whether that stays the target state or the reader moves behind the shop broker once the allowlist and the ACLs exist.
+
 The goal is to keep the shop's sensors, actors and camera working while limiting what a compromised shop Pi, a stolen keypad credential or a misbehaving service can do. This ADR starts the work; the exact allowlist and ACL file are deliberately left to the follow-up thread.
 
 ## 2. Decision in principle
@@ -56,7 +58,7 @@ Mosquitto ACL rules are additive, and rules placed before a `user` line apply to
 
 The alternative is `per_listener_settings true` with separate listeners for the bridge and the keypad, which would let the bridge listener have a different ACL from the local services. That is more config and more failure modes; it is recorded as an alternative, not the first choice.
 
-The keypad reader's direct connection (ADR 0003) means the keypad user's ACL can be narrowed independently of the shop bridge. That is the first, low-risk ACL step even if the bridge scoping takes longer.
+The keypad reader's direct connection (ADR 0003) means the keypad user's ACL can be narrowed independently of the shop bridge. It is still done in this ADR's change, not before it (decision 2026-12-06), so the bridge and the keypad user are reviewed together.
 
 ## 5. Alternatives considered
 
@@ -78,7 +80,7 @@ The keypad reader's direct connection (ADR 0003) means the keypad user's ACL can
 - The keypad PIN becomes a meaningful boundary rather than only a convenience against casual keypad use.
 - The shop Pi can no longer read alarm audit events or unrelated home topics through the bridge.
 - The broker's users get explicit permissions instead of implicit full access.
-- The keypad user can be narrowed immediately, independently of the bridge work.
+- The keypad user can be narrowed independently of the bridge work, in the same change.
 
 ### Negative
 
@@ -98,19 +100,21 @@ The keypad reader's direct connection (ADR 0003) means the keypad user's ACL can
 
 ## 7. Open questions
 
+Resolved on 2026-12-06: the keypad user's ACL waits for this ADR and ships with the bridge scope, rather than being narrowed first.
+
 1. **Exact allowlist:** which topics and directions does the shop actually use? The draft table in §3 is a starting point; the follow-up must verify each row and add the missing ones.
 2. **Bridge direction:** which topics are shop → opus, which are opus → shop, and which are genuinely both? Prefer one direction per topic group.
 3. **Alarm command namespace:** should the shop bridge be allowed to write `werkstatt/alarm/cmnd` at all? The intended answer is no; confirm no shop-side service needs it.
 4. **Alarm event namespace:** does any shop service need `werkstatt/alarm/state`, `fault`, `attributes` or `events`? The keypad reader connects directly to `opus`, so it does not.
 5. **ACL mechanism:** `acl_file` with per-user blocks, or `per_listener_settings` with a separate bridge listener? The first is simpler; confirm it covers the bridge and the keypad user.
 6. **`$SYS` access:** which users need `read $SYS/#` (shop-alarm, the availability guard, the bridge itself) and which can be denied?
-7. **Keypad user timing:** narrow the keypad user now, or wait and do it with the bridge scope? The keypad ACL is independent and low-risk; doing it first is attractive.
-8. **Topic inventory method:** broker logs, `mosquitto_sub -t '#'` with payload redaction, or the device configurations? The method must not copy secrets into the repository.
-9. **Rollout and rollback:** stage the ACL with existing users broad, observe denials, then narrow the bridge; or do the bridge and ACL in one change? The shop is remote, so the rollback must be a known-good config.
-10. **Retained messages:** how are retained discovery and LWT topics handled after the bridge is narrowed? A retained message on a now-denied topic may still be visible or may disappear on restart; test both.
-11. **Multiple bridge connections:** split the bridge into one connection per direction or topic group (sensors, actors, mic) so a failure is easier to diagnose and the ACL is easier to reason about.
-12. **TLS/client certificates:** is a later move to TLS with client certificates worth it for the shop bridge, or is Tailscale plus ACL enough?
-13. **Ownership:** the `mosquitto` role owns the broker config and ACL; the shop bridge config lives in the shop host vars. Decide which repo owns the allowlist and how the two are kept in sync.
+7. **Topic inventory method:** broker logs, `mosquitto_sub -t '#'` with payload redaction, or the device configurations? The method must not copy secrets into the repository.
+8. **Rollout and rollback:** stage the ACL with existing users broad, observe denials, then narrow the bridge; or do the bridge and ACL in one change? The shop is remote, so the rollback must be a known-good config.
+9. **Retained messages:** how are retained discovery and LWT topics handled after the bridge is narrowed? A retained message on a now-denied topic may still be visible or may disappear on restart; test both.
+10. **Multiple bridge connections:** split the bridge into one connection per direction or topic group (sensors, actors, mic) so a failure is easier to diagnose and the ACL is easier to reason about.
+11. **TLS/client certificates:** is a later move to TLS with client certificates worth it for the shop bridge, or is Tailscale plus ACL enough?
+12. **Ownership:** the `mosquitto` role owns the broker config and ACL; the shop bridge config lives in the shop host vars. Decide which repo owns the allowlist and how the two are kept in sync.
+13. **Keypad path:** keep the direct connection from ADR 0003, or move the reader behind the shop broker once the allowlist exists? ADR 0003 accepts the direct connection as a v1 exception; this ADR owns the target state.
 
 ## 8. References
 
