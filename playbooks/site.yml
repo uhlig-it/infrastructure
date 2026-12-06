@@ -31,6 +31,7 @@
 - import_playbook: services/mqtt-gpio-binary-sensor.yml
 - import_playbook: services/env-sensors.yml
 - import_playbook: services/shop-alarm.yml
+- import_playbook: services/keypad.yml
 - import_playbook: services/esp32-mic-node.yml
 - import_playbook: services/github-heartbeat.yml
 - import_playbook: services/tasmota-firmware-proxy.yml
