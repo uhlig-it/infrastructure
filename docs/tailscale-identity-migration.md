@@ -4,6 +4,10 @@ Purpose: move the service fleet from user-owned Tailscale nodes to purpose tags,
 
 Status: applied on 2026-12-05 (policy applied, `shop` tagged and verified, then the full fleet converged). The phases below remain the procedure for new hosts, re-runs, and rollback. Read the disruption table in the ADR before starting.
 
+## Why `shop` has Tailscale SSH
+
+`shop` enabled Tailscale SSH on 2026-09-18 (commit `ae7cd0d` in the archived `uhlig-it/shop` repo). The same day, the shop Pi came back after a 7.4-day outage (2026-09-11 to 2026-09-18), and the shell history shows `tailscale ssh shop` attempts immediately before the commit. The rationale was never written down; the evidence points to identity-based access during outage recovery: no SSH key distribution, and access from any tailnet device. This is a reconstruction, not a claim that the decision was made after a formal evaluation.
+
 ## What is automated
 
 | Change | Automation |
@@ -240,3 +244,13 @@ To rotate:
 If the token is missing or expired, the playbooks fail at the assert/API call with a clear message; no host state is changed.
 
 The pattern generalizes to other dated secrets: record the issued date, check the age in a scheduled workflow, and open an issue before expiry. The Tailscale console also shows each token's expiry on its Keys page, which is the secondary check if notifications are ever missed.
+
+## Follow-ups
+
+These are not part of the accepted decision; they are open items from the decision record and belong to later changes.
+
+- Create `suhlig` on `neon`/`soda` and `ha-kiosk`, then drop `root`/`pi` from the SSH rules.
+- Replace the catch-all ACL with explicit grants once the tags are stable.
+- Consider renaming `tag:ci` to `tag:deployer`; the name is a convention and `tag:ci` is source-only.
+- Consider a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
+- Add `sshTests` once the tags are applied and every destination has an instance; the policy currently relies on runbook verification.
