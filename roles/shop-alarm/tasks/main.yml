@@ -10,7 +10,7 @@
   tags: [ docker, shop-alarm, container, directory ]
 - name: MQTT credentials for shop-alarm are provisioned
   ansible.builtin.fail:
-    msg: "Add an 'shop-alarm' entry to mosquitto_users in group_vars/all/secrets.yml (the file the mosquitto role uses to generate the broker password file)."
+    msg: "Add a 'shop-alarm' entry to mosquitto_users in inventory/host_vars/opus/secrets.yml, then rerun playbooks/machines/opus.yml so the broker password file is regenerated. See docs/mosquitto-users.md."
   when: alarm_core_mqtt_password == ""
   tags: [ docker, shop-alarm, container ]
 - name: shop-alarm is running

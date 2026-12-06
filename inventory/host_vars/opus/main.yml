@@ -38,7 +38,9 @@ frigate:
   mqtt:
     host: "100.102.100.41"
     user: "frigate"
-    password: "{{ vault_frigate_mqtt_password }}"
+    # mosquitto_users is the master; vault_frigate_mqtt_password was migrated
+    # into the frigate entry.
+    password: "{{ mosquitto_users | selectattr('name', 'equalto', 'frigate') | map(attribute='password') | first }}"
   cameras:
     werkstatt:
       source: "ffmpeg:rtsp://shop.tailnet-204f.ts.net:8554/cam"

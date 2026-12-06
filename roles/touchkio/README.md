@@ -17,7 +17,7 @@ TouchKio ships as a `.deb` per release (`touchkio_<version>_arm64.deb` / `_x64.d
 ## Notes
 
 - The service unit is written to `~/.config/systemd/user/touchkio.service` (the `.deb` does **not** ship it; `install.sh` creates it). It is enabled and started in the **user** scope, so it starts with the kiosk user's graphical session.
-- `~/.config/touchkio/Arguments.json` is **not** managed here. Its MQTT password is AES-256-CBC encrypted with a key derived from `/etc/machine-id`, so it cannot be reproduced from the vault; it is set once by `touchkio --setup`.
+- `~/.config/touchkio/Arguments.json` is **not** managed here. It stores the MQTT **broker** password (on `ha-kiosk`, the `frigate` user; not the Home Assistant login) with AES-256-CBC, using a key derived from `/etc/machine-id` and the app name, so it cannot be reproduced from the vault; it is set once by `touchkio --setup` and can be decrypted on the kiosk if needed.
 - The kiosk needs a graphical session (lightdm autologin into labwc on `ha-kiosk`); this role does not manage the desktop.
 
 ## Example
