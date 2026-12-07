@@ -18,6 +18,10 @@ rpiCameraDenoise: "cdn_hq"
 rpiCameraTuningFile: /usr/share/libcamera/ipa/rpi/vc4/imx219_noir.json
 rpiCameraGain: 40
 rpiCameraFPS: 2
+# The role default is 60 frames. At 2 fps that is a keyframe every 30 s, long
+# enough for Frigate's ffmpeg probe to time out after the publisher has been up
+# for a while. 10 frames gives an IDR every 5 s at the same bitrate.
+rpiCameraIDRPeriod: 10
 rpiCameraTextOverlayEnable: true
 rpiCameraTextOverlay: "Werkstatt %Y-%m-%d %H:%M:%S"
 
