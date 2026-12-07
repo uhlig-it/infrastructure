@@ -35,9 +35,9 @@
       FRIGATE_API_PASSWORD: "{{ alarm_core_frigate_api_password }}"
       KEYPAD_ENABLED: "{{ alarm_core_keypad_enabled | bool | string | lower }}"
       KEYPAD_PIN: "{{ alarm_core_keypad_pin }}"
-      KEYPAD_LOCKOUT_AFTER: "{{ alarm_core_keypad_lockout_after }}"
+      KEYPAD_LOCKOUT_AFTER: "{{ alarm_core_keypad_lockout_after | string }}"
       KEYPAD_LOCKOUT: "{{ alarm_core_keypad_lockout }}"
-      KEYPAD_LOCKOUT_HARD_AFTER: "{{ alarm_core_keypad_lockout_hard_after }}"
+      KEYPAD_LOCKOUT_HARD_AFTER: "{{ alarm_core_keypad_lockout_hard_after | string }}"
       KEYPAD_LOCKOUT_HARD: "{{ alarm_core_keypad_lockout_hard }}"
       KEYPAD_OFFLINE_GRACE: "{{ alarm_core_keypad_offline_grace }}"
     volumes:
