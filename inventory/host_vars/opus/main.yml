@@ -81,7 +81,7 @@ mqtt_gpio_binary_sensor_health:
   display_entity_id: light.touchkio_ha_kiosk_display
   unavailable_minutes: 15
 
-# Keypad PIN entry (ADR 0003). Disabled until vault_shop_alarm_pin exists and
-# the mqtt-keypad reader is deployed. With it enabled the app refuses to start
-# if the PIN is missing or shorter than six digits.
-alarm_core_keypad_enabled: false
+# Keypad PIN entry (ADR 0003). The vault PIN exists and the mqtt-keypad reader
+# is deployed on pi5, so the alarm accepts keypad attempts. With it enabled the
+# app refuses to start if the PIN is missing or shorter than six digits.
+alarm_core_keypad_enabled: true
