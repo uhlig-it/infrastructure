@@ -1,0 +1,124 @@
+---
+- name: The mqtt-keypad checkout is available
+  ansible.builtin.assert:
+    that: app_source | length > 0
+    fail_msg: >-
+      Pass the mqtt-keypad checkout as app_source (the deploy workflow does
+      this automatically; locally use -e app_source=/path/to/mqtt-keypad).
+  tags: [ keypad, go, build ]
+
+- name: The reader has a broker URL from the vault
+  ansible.builtin.assert:
+    that:
+      - mqtt_keypad_mqtt_url | length > 0
+      - mqtt_keypad_mqtt_url | urlsplit('scheme') | length > 0
+      - mqtt_keypad_mqtt_url | urlsplit('hostname') | length > 0
+    fail_msg: >-
+      Set mqtt_keypad_mqtt_url in this host's vaulted secrets to the opus broker
+      URL with a scheme and host (for example
+      tcp://keypad@opus.tailnet-204f.ts.net:1883). The password comes from the
+      `keypad` entry in mosquitto_users, not from this URL.
+  tags: [ keypad, config ]
+
+- name: The keypad password comes from the master list
+  ansible.builtin.assert:
+    that: mqtt_keypad_password | length > 0
+    fail_msg: >-
+      Add a `keypad` entry to mosquitto_users (the master list) and run the
+      opus machine play so the broker password file includes it.
+  tags: [ keypad, config ]
+
+# triggerhappy holds every /dev/input/event* device; a second reader receives
+# no events while it runs. Masking it loses no current function (no triggers
+# are configured on pi5) and releases the keypad to the reader.
+- name: triggerhappy is masked on keypad hosts
+  ansible.builtin.command:
+    cmd: systemctl mask {{ item }}
+    creates: /etc/systemd/system/{{ item }}
+  loop:
+    - triggerhappy.service
+    - triggerhappy.socket
+  tags: [ keypad, input, triggerhappy ]
+
+- name: triggerhappy is stopped if running
+  ansible.builtin.command:
+    cmd: systemctl stop {{ item }}
+  loop:
+    - triggerhappy.service
+    - triggerhappy.socket
+  changed_when: false
+  failed_when: false
+  tags: [ keypad, input, triggerhappy ]
+
+- name: Go modules are downloaded
+  ansible.builtin.command:
+    cmd: go mod download
+    chdir: "{{ app_source }}"
+  delegate_to: localhost
+  become: false
+  tags: [ keypad, go, modules ]
+
+- name: Target GOARCH and GOARM are derived from the host architecture
+  ansible.builtin.set_fact:
+    goarch: >-
+      {%- if ansible_facts.architecture == 'aarch64' -%}
+      arm64
+      {%- elif ansible_facts.architecture in ['armv6l', 'armv7l'] -%}
+      arm
+      {%- else -%}
+      {{ ansible_facts.architecture }}
+      {%- endif -%}
+    goarm: >-
+      {%- if ansible_facts.architecture == 'armv6l' -%}
+      6
+      {%- else -%}
+      7
+      {%- endif -%}
+  tags: [ keypad, go, build ]
+
+- name: mqtt-keypad release binary is built
+  ansible.builtin.command:
+    cmd: >-
+      make build GOOS=linux GOARCH={{ goarch }} GOARM={{ goarm }}
+    chdir: "{{ app_source }}"
+  delegate_to: localhost
+  become: false
+  tags: [ keypad, go, build ]
+
+- name: Binary output path is determined
+  ansible.builtin.command:
+    cmd: make output-path GOOS=linux GOARCH={{ goarch }} GOARM={{ goarm }}
+    chdir: "{{ app_source }}"
+  delegate_to: localhost
+  register: mqtt_keypad_output_path
+  become: false
+  tags: [ keypad, binary, path ]
+
+- name: The keypad reader service is installed
+  ansible.builtin.include_role:
+    name: uhlig-it.simple_systemd_service
+  vars:
+    program:
+      name: mqtt-keypad
+      binary: "{{ app_source }}/{{ mqtt_keypad_output_path.stdout }}"
+      runtime_user: keypad
+      groups: [ input ]
+      description: Keypad reader for the workshop alarm (ADR 0003)
+      environment:
+        # The reader takes MQTT_USER/MQTT_PASSWORD separately, so the password
+        # never has to be URL-encoded into the broker URL.
+        MQTT_URL: >-
+          {{ mqtt_keypad_mqtt_url | urlsplit('scheme') ~ '://' ~
+             (mqtt_keypad_mqtt_url | urlsplit('hostname')) ~ ':' ~
+             (mqtt_keypad_mqtt_url | urlsplit('port') | default(1883, true)) }}
+        MQTT_USER: "{{ mqtt_keypad_mqtt_url | urlsplit('username') | default('keypad', true) }}"
+        MQTT_PASSWORD: "{{ mqtt_keypad_password }}"
+        KEYPAD_ACTION: "{{ mqtt_keypad_action }}"
+        KEYPAD_DEVICE: "{{ inventory_hostname }}"
+        KEYPAD_RETRY_INTERVAL: "{{ mqtt_keypad_retry_interval }}"
+    systemd:
+      restart: always
+      restart_sec: 5s
+      start_limit_interval: 5m
+      start_limit_burst: 20
+  tags: [ keypad, systemd, service ]

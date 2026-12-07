@@ -5,6 +5,10 @@ ansible_user: suhlig
 tailscale_tags: [tag:server]
 
 # mqtt-gpio-binary-sensor
+# pi5 publishes to the opus broker (as `frigate`); the master list lives with
+# that broker, so read it from there.
+mqtt_broker_users: "{{ hostvars['opus'].mosquitto_users }}"
+
 gpio_pin: GPIO4
 
 # The GPIO4 PIR sensor benefits from the transition history in Home Assistant.

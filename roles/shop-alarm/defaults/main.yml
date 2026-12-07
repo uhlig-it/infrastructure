@@ -10,6 +10,18 @@ alarm_core_mqtt_password: "{{ (mosquitto_users | selectattr('name', 'equalto', '
 # Scrape target for the werkstatt metrics job (see monitoring README).
 alarm_core_health_addr: ":9101"
 
+# Keypad PIN entry (ADR 0003). Disabled by default: the app may ship before the
+# vault PIN and the mqtt-keypad reader exist. Enabling it is an explicit step;
+# with it enabled the app refuses to start if the PIN is missing or not at
+# least six digits. The PIN lives in the vault and is never logged.
+alarm_core_keypad_enabled: false
+alarm_core_keypad_pin: "{{ vault_shop_alarm_pin | default('') }}"
+alarm_core_keypad_lockout_after: 3
+alarm_core_keypad_lockout: 60s
+alarm_core_keypad_lockout_hard_after: 6
+alarm_core_keypad_lockout_hard: 5m
+alarm_core_keypad_offline_grace: 60s
+
 # Frigate runs unauthenticated on opus (kunakam role renders no auth section).
 alarm_core_frigate_api_url: "http://localhost:5000"
 alarm_core_frigate_api_user: ""

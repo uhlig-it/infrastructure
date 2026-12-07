@@ -22,6 +22,9 @@ rpiCameraTextOverlayEnable: true
 rpiCameraTextOverlay: "Werkstatt %Y-%m-%d %H:%M:%S"
 
 # mqtt-gpio-binary-sensor
+# The shop-local broker's master list.
+mqtt_broker_users: "{{ mosquitto_users }}"
+
 gpio_pin: GPIO4
 
 # The workshop door benefits from the transition history in Home Assistant.
