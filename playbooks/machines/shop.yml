@@ -5,6 +5,25 @@
 - name: shop workshop Pi
   hosts: shop
   gather_facts: true
+  pre_tasks:
+    # mosquitto_users on opus is the master; the bridge password was moved out
+    # of mqtt_bridges. ADR 0004 defines a single connection named `shop`.
+    - name: The bridge password is read from the opus master list
+      ansible.builtin.set_fact:
+        mqtt_bridge_shop_password: >-
+          {{ hostvars['opus'].mosquitto_users | default([])
+             | selectattr('name', 'equalto', 'mqtt-bridge-shop')
+             | map(attribute='password') | first | default('', true) }}
+    - name: The bridge password is present
+      ansible.builtin.assert:
+        that: mqtt_bridge_shop_password | length > 0
+        fail_msg: >-
+          Add an `mqtt-bridge-shop` entry to mosquitto_users in
+          inventory/host_vars/opus/secrets.yml.
+    - name: The bridge config uses the master list
+      ansible.builtin.set_fact:
+        mqtt_bridges: "{{ mqtt_bridges | map('combine', {'password': mqtt_bridge_shop_password}) | list }}"
+      when: mqtt_bridges is defined
   roles:
     - role: suhlig.foundation.main
       vars: { github_user: suhlig }

@@ -10,7 +10,7 @@
   tags: [ docker, shop-alarm, container, directory ]
 - name: MQTT credentials for shop-alarm are provisioned
   ansible.builtin.fail:
-    msg: "Add an 'shop-alarm' entry to mosquitto_users in group_vars/all/secrets.yml (the file the mosquitto role uses to generate the broker password file)."
+    msg: "Add a 'shop-alarm' entry to mosquitto_users in inventory/host_vars/opus/secrets.yml, then rerun playbooks/machines/opus.yml so the broker password file is regenerated. See docs/mosquitto-users.md."
   when: alarm_core_mqtt_password == ""
   tags: [ docker, shop-alarm, container ]
 - name: shop-alarm is running
@@ -33,6 +33,13 @@
       FRIGATE_API_URL: "{{ alarm_core_frigate_api_url }}"
       FRIGATE_API_USER: "{{ alarm_core_frigate_api_user }}"
       FRIGATE_API_PASSWORD: "{{ alarm_core_frigate_api_password }}"
+      KEYPAD_ENABLED: "{{ alarm_core_keypad_enabled | bool | string | lower }}"
+      KEYPAD_PIN: "{{ alarm_core_keypad_pin }}"
+      KEYPAD_LOCKOUT_AFTER: "{{ alarm_core_keypad_lockout_after }}"
+      KEYPAD_LOCKOUT: "{{ alarm_core_keypad_lockout }}"
+      KEYPAD_LOCKOUT_HARD_AFTER: "{{ alarm_core_keypad_lockout_hard_after }}"
+      KEYPAD_LOCKOUT_HARD: "{{ alarm_core_keypad_lockout_hard }}"
+      KEYPAD_OFFLINE_GRACE: "{{ alarm_core_keypad_offline_grace }}"
     volumes:
       - /opt/shop-alarm/state:/var/lib/shop-alarm
   tags: [ docker, shop-alarm, container ]

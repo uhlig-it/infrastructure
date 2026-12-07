@@ -6,6 +6,23 @@
   hosts: pi5:shop
   become: true
   gather_facts: true
+  vars:
+    # Each host names the broker list it uses (opus for pi5, shop-local for
+    # shop). The URL keeps only scheme/user/host/port.
+    mqtt_gpio_binary_sensor_user: "{{ mqtt_gpio_binary_sensor_mqtt_url | urlsplit('username') }}"
+    mqtt_gpio_binary_sensor_password: >-
+      {{ mqtt_broker_users | selectattr('name', 'equalto', mqtt_gpio_binary_sensor_user)
+         | map(attribute='password') | first }}
+    # urlencode() leaves '/' alone, but '/' ends the authority in a URL, so
+    # encode it too. For URL-safe passwords and users this is a no-op. The
+    # path is the publish topic (parseMQTTURL requires it): keep it.
+    mqtt_gpio_binary_sensor_url: >-
+      {{ mqtt_gpio_binary_sensor_mqtt_url | urlsplit('scheme') ~ '://' ~
+         (mqtt_gpio_binary_sensor_user | urlencode | replace('/', '%2F')) ~ ':' ~
+         (mqtt_gpio_binary_sensor_password | urlencode | replace('/', '%2F')) ~ '@' ~
+         (mqtt_gpio_binary_sensor_mqtt_url | urlsplit('hostname')) ~ ':' ~
+         (mqtt_gpio_binary_sensor_mqtt_url | urlsplit('port')) ~
+         (mqtt_gpio_binary_sensor_mqtt_url | urlsplit('path')) }}
   pre_tasks:
     - name: Go modules are downloaded
       ansible.builtin.command:
@@ -65,7 +82,7 @@
           binary: "{{ app_source }}/{{ binary_path }}"
           name: mqtt-gpio-binary-sensor
           environment:
-            MQTT_URL: "{{ mqtt_gpio_binary_sensor_mqtt_url }}"
+            MQTT_URL: "{{ mqtt_gpio_binary_sensor_url }}"
           parameters: "{{ ['--pin \"' ~ gpio_pin ~ '\"', '--verbose']
             + (['--event-sensor'] if (mqtt_gpio_binary_sensor_event_sensor | default(false) | bool) else [])
             + (['--name \"' ~ mqtt_gpio_binary_sensor_name ~ '\"'] if ((mqtt_gpio_binary_sensor_name | default('')) | length > 0) else [])

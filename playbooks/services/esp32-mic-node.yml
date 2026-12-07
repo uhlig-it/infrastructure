@@ -40,8 +40,9 @@
       ansible.builtin.assert:
         that: esp32_mic_node_mqtt_password | length > 0
         fail_msg: >-
-          Add a 'mic-detector' entry to mosquitto_users (the file the mosquitto
-          role generates the broker password file from).
+          Add a 'mic-detector' entry to mosquitto_users in
+          inventory/host_vars/opus/secrets.yml (the file the mosquitto role
+          generates the broker password file from).
       tags: [ esp32-mic-node, helper ]
 
     # --- retire the server-side prototype service -------------------------

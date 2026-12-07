@@ -1,0 +1,25 @@
+---
+# Keypad reader (ADR 0003). The binary is built from the mqtt-keypad checkout
+# passed as app_source (the deploy workflow does this automatically; locally use
+# -e app_source=/path/to/mqtt-keypad), following mqtt-gpio-binary-sensor.
+
+# Mandatory action the reader labels on every attempt. V1 is always "disarm";
+# the reader does not interpret it.
+mqtt_keypad_action: disarm
+
+# Broker URL for the dedicated `keypad` user, e.g.
+# tcp://keypad@opus.tailnet-204f.ts.net:1883. Kept in the host's
+# vault (inventory/host_vars/<host>/secrets.yml). It carries no password: the
+# `keypad` entry in mosquitto_users is the master, and the role passes it as
+# MQTT_PASSWORD. Only the scheme, user, host and port are read from the URL.
+mqtt_keypad_mqtt_url: ""
+
+# The opus master list owns the password. The reader connects to opus, so it
+# reads the list from there even when it runs on pi5/shop.
+mqtt_keypad_password: >-
+  {{ hostvars['opus'].mosquitto_users | default([])
+     | selectattr('name', 'equalto', 'keypad')
+     | map(attribute='password') | first | default('') }}
+
+# Retry cadence when the keypad is unplugged or the receiver re-enumerates.
+mqtt_keypad_retry_interval: 3s

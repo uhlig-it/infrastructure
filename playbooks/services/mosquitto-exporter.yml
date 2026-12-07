@@ -63,5 +63,7 @@
             BIND_ADDRESS: "{{ bind_address }}"
             BROKER_ENDPOINT: "{{ mqtt.endpoint }}"
             MQTT_USER: "{{ mqtt.username }}"
-            MQTT_PASS: "{{ mqtt.password }}"
+            # mosquitto_users is the master; the old mqtt.password was migrated
+            # into the mosquitto-exporter entry.
+            MQTT_PASS: "{{ mosquitto_users | selectattr('name', 'equalto', mqtt.username) | map(attribute='password') | first }}"
       tags: [mqtt, mosquitto, prometheus, exporter]

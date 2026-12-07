@@ -10,6 +10,19 @@
     mqtt_blink1_version: v1.0.5
     mqtt_blink1_release_asset: mqtt-blink1-linux-armv7.tar.gz
     mqtt_blink1_checksum_file: "/tmp/mqtt-blink1-{{ mqtt_blink1_version }}.sha256"
+    # mosquitto_users is the master; the URL keeps only scheme/user/host/port.
+    mqtt_blink1_password: >-
+      {{ mosquitto_users | selectattr('name', 'equalto', 'blink1')
+         | map(attribute='password') | first }}
+    # urlencode() leaves '/' alone, but '/' ends the authority in a URL, so
+    # encode it too. For URL-safe passwords and users this is a no-op.
+    mqtt_blink1_url: >-
+      {{ mqtt_blink1_mqtt_url | urlsplit('scheme') ~ '://' ~
+         (mqtt_blink1_mqtt_url | urlsplit('username') | urlencode | replace('/', '%2F')) ~ ':' ~
+         (mqtt_blink1_password | urlencode | replace('/', '%2F')) ~ '@' ~
+         (mqtt_blink1_mqtt_url | urlsplit('hostname')) ~ ':' ~
+         (mqtt_blink1_mqtt_url | urlsplit('port')) ~
+         (mqtt_blink1_mqtt_url | urlsplit('path')) }}
   pre_tasks:
     - name: Fetch the release's SHA-256 checksum (controller-side)
       ansible.builtin.command:
@@ -54,7 +67,7 @@
             sha256:{{ (lookup('file', mqtt_blink1_checksum_file) | trim | split(' '))[0] }}
           description: Controls a Blink1 via MQTT
           environment:
-            MQTT_URL: "{{ mqtt_blink1_mqtt_url }}"
+            MQTT_URL: "{{ mqtt_blink1_url }}"
         # Stricter than the role's default hardening (ProtectSystem=full):
         # rendered via extra_unit_options now that `hardening` is off, so the
         # unit carries no duplicate directives.
