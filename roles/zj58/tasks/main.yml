@@ -1,0 +1,389 @@
+---
+# zj58: install the driver, configure CUPS/Avahi for AirPrint, create the
+# queue, and print a test page whenever something meaningful changes.
+#
+# The playbook must gather facts: zj58_lan_address uses default_ipv4.
+
+- name: The LAN address is known
+  ansible.builtin.assert:
+    that: zj58_lan_address | length > 0
+    fail_msg: >-
+      zj58 needs ansible_facts['default_ipv4']. Run the play with
+      gather_facts: true (playbooks/machines/thermoking.yml does).
+  tags: [cups, zj58]
+
+- name: Printer packages are installed
+  ansible.builtin.apt:
+    name: "{{ zj58_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  tags: [apt, cups, zj58]
+
+- name: CUPS color management is disabled
+  # cupsd blocks on colord's D-Bus activation on this headless host: colord
+  # registers and exits immediately, so every job waits for the D-Bus timeout
+  # before the filter chain proceeds. Masking it makes the lookup fail fast.
+  ansible.builtin.systemd:
+    name: colord
+    masked: true
+    state: stopped
+  tags: [cups, colord, hardening]
+
+- name: A leftover usblp blacklist is removed
+  ansible.builtin.file:
+    path: /etc/modprobe.d/blacklist-usblp.conf
+    state: absent
+  tags: [cups, usblp]
+
+- name: usblp is pinned to the unidirectional protocol
+  # The ZJ-58 advertises a bidirectional alternate setting whose bulk-IN
+  # endpoint never answers. usblp picks that setting by default, its status
+  # poll fails with -EPIPE, and every job's write fails with EIO. Forcing the
+  # unidirectional setting avoids the dead endpoint entirely.
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/zj58-usblp.conf
+    content: |
+      # Managed by Ansible (role zj58).
+      options usblp proto_bias={{ zj58_usblp_proto_bias }}
+    owner: root
+    group: root
+    mode: "0644"
+  register: zj58_usblp_conf
+  tags: [cups, usblp]
+
+- name: The usblp kernel driver is unloaded to apply new options
+  community.general.modprobe:
+    name: usblp
+    state: absent
+  when: zj58_usblp_conf is changed
+  tags: [cups, usblp]
+
+- name: The usblp kernel driver is loaded
+  community.general.modprobe:
+    name: usblp
+    state: present
+  tags: [cups, usblp]
+
+- name: Tailscale IPv4 address is read
+  ansible.builtin.command:
+    cmd: tailscale ip -4
+  register: zj58_tailscale_ip
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [cups, config, tailscale]
+
+- name: Tailscale address is selected
+  ansible.builtin.set_fact:
+    zj58_tailscale_address: "{{ zj58_tailscale_ip.stdout_lines[0] | default('') }}"
+  when:
+    - zj58_tailscale_ip.rc == 0
+    - zj58_tailscale_ip.stdout_lines | length > 0
+  tags: [cups, config, tailscale]
+
+- name: Source parent directory exists
+  ansible.builtin.file:
+    path: "{{ zj58_src_dir | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [git, zj58]
+
+- name: Driver source is present at the pinned commit
+  ansible.builtin.git:
+    repo: "{{ zj58_repo }}"
+    dest: "{{ zj58_src_dir }}"
+    version: "{{ zj58_version }}"
+  tags: [git, zj58]
+
+- name: Build directory exists
+  ansible.builtin.file:
+    path: "{{ zj58_build_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [build, zj58]
+
+- name: Build system is configured
+  ansible.builtin.command:
+    argv:
+      - cmake
+      - -S
+      - "{{ zj58_src_dir }}"
+      - -B
+      - "{{ zj58_build_dir }}"
+  changed_when: false
+  tags: [cmake, zj58]
+
+- name: Filter is built
+  ansible.builtin.command:
+    argv:
+      - cmake
+      - --build
+      - "{{ zj58_build_dir }}"
+  changed_when: false
+  tags: [build, zj58]
+
+- name: CUPS filter is installed
+  ansible.builtin.copy:
+    src: "{{ zj58_build_dir }}/rastertozj"
+    dest: "{{ zj58_filter_path }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  notify:
+    - restart cups
+    - zj58 queue refresh
+    - zj58 test print
+  tags: [install, zj58]
+
+- name: PPD directory exists
+  ansible.builtin.file:
+    path: "{{ zj58_ppd_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [install, cups, zj58]
+
+- name: Driver PPD is read
+  ansible.builtin.slurp:
+    src: "{{ zj58_src_dir }}/zj58.ppd"
+  register: zj58_ppd_source
+  tags: [install, cups, zj58]
+
+- name: ZJ-58 PPD is installed with the roll's default page size
+  vars:
+    zj58_ppd_text: >-
+      {{ zj58_ppd_source.content | b64decode
+         | regex_replace('(?m)^\*DefaultPageSize: .*$', '*DefaultPageSize: ' ~ zj58_default_page_size)
+         | regex_replace('(?m)^\*DefaultPageRegion: .*$', '*DefaultPageRegion: ' ~ zj58_default_page_size)
+         | regex_replace('(?m)^\*DefaultImageableArea: .*$', '*DefaultImageableArea: ' ~ zj58_default_page_size)
+         | regex_replace('(?m)^\*DefaultPaperDimension: .*$', '*DefaultPaperDimension: ' ~ zj58_default_page_size) }}
+  ansible.builtin.copy:
+    content: "{{ zj58_ppd_text }}"
+    dest: "{{ zj58_ppd_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - restart cups
+    - zj58 queue refresh
+    - zj58 test print
+  tags: [install, cups, zj58]
+
+- name: The usblp CUPS backend is installed
+  ansible.builtin.copy:
+    src: zj58-backend
+    dest: "{{ zj58_backend_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+  register: zj58_backend_installed
+  notify:
+    - zj58 queue refresh
+    - zj58 test print
+  tags: [install, cups, zj58]
+
+- name: CUPS is restarted to discover the new backend
+  ansible.builtin.service:
+    name: cups
+    state: restarted
+  when: zj58_backend_installed is changed
+  tags: [cups, service, zj58]
+
+- name: Default CUPS listen address is normalized
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: '^Listen localhost:631$'
+    line: 'Listen 127.0.0.1:631'
+  notify: restart cups
+  tags: [cups, config]
+
+- name: A previous remote-any listen directive is removed
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: '^Listen 0\.0\.0\.0:631$'
+    state: absent
+  notify: restart cups
+  tags: [cups, config]
+
+- name: Page accounting is enabled
+  # The shipped cupsd.conf carries a bare "PageLogFormat" directive. cupsd
+  # parses that as NULL and cupsdLogPage() then returns before opening the
+  # file, so /var/log/cups/page_log is never created. Supply the format the
+  # cupsd-logs(5) default documents.
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: '^PageLogFormat'
+    line: "PageLogFormat {{ zj58_page_log_format }}"
+  notify: restart cups
+  tags: [cups, config]
+
+- name: CUPS listens on the LAN and tailnet addresses only
+  ansible.builtin.blockinfile:
+    path: /etc/cups/cupsd.conf
+    marker: "# {mark} ANSIBLE MANAGED BLOCK (zj58 Listen)"
+    block: |
+      Listen {{ zj58_lan_address }}:631
+      {% if zj58_tailscale_address | length > 0 %}
+      Listen {{ zj58_tailscale_address }}:631
+      {% endif %}
+  notify: restart cups
+  tags: [cups, config]
+
+- name: Printer sharing is enabled
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: '^Browsing .*'
+    line: 'Browsing On'
+  notify: restart cups
+  tags: [cups, config, airprint]
+
+- name: DNS-SD advertisement is enabled
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: '^BrowseLocalProtocols .*'
+    line: 'BrowseLocalProtocols dnssd'
+  notify: restart cups
+  tags: [cups, config, airprint]
+
+- name: Clients on local networks may use the queue
+  # The shipped cupsd.conf restricts <Location /> with "Order allow,deny"
+  # and grants nothing, so only localhost may talk to cupsd. Listening on
+  # the LAN and advertising via DNS-SD is not enough: AirPrint clients get
+  # HTTP 403 Forbidden until the local networks are explicitly allowed.
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    insertafter: '^<Location />$'
+    line: '  Allow @LOCAL'
+  notify: restart cups
+  tags: [cups, config, airprint]
+
+- name: CUPS web interface matches the policy
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: '^WebInterface .*'
+    line: "WebInterface {{ zj58_cups_web_interface }}"
+  notify: restart cups
+  tags: [cups, config, hardening]
+
+- name: CUPS and Avahi are running
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - cups
+    - avahi-daemon
+  tags: [cups, avahi, service]
+
+- name: USB devices are listed
+  ansible.builtin.command:
+    cmd: lpinfo -v
+  register: zj58_lpinfo
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [cups, zj58]
+
+- name: The ZJ-58 device URI is derived
+  ansible.builtin.set_fact:
+    zj58_device_uri: >-
+      {{ (zj58_lpinfo.stdout_lines | default([])
+          | select('match', '^direct usb://')
+          | map('regex_replace', '^direct ', '')
+          | list | first) | default('usb://Unknown/Printer', true) }}
+  when: zj58_device_uri | length == 0
+  tags: [cups, zj58]
+
+- name: The selected device URI is reported
+  ansible.builtin.debug:
+    var: zj58_device_uri
+  tags: [debug, cups, zj58]
+
+- name: The printer queue is queried
+  ansible.builtin.command:
+    cmd: "lpstat -p {{ zj58_queue_name }}"
+  register: zj58_queue
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [cups, queue]
+
+- name: The queue's current device URI is read
+  ansible.builtin.command:
+    cmd: "lpstat -v {{ zj58_queue_name }}"
+  register: zj58_queue_uri
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: zj58_queue.rc == 0
+  tags: [cups, queue]
+
+- name: The queue's device URI is corrected when it changed
+  ansible.builtin.command:
+    argv:
+      - lpadmin
+      - -p
+      - "{{ zj58_queue_name }}"
+      - -v
+      - "{{ zj58_device_uri }}"
+      - -E
+  when:
+    - zj58_queue.rc == 0
+    - zj58_device_uri not in (zj58_queue_uri.stdout | default(''))
+  notify: zj58 test print
+  tags: [cups, queue]
+
+- name: The printer queue is created
+  ansible.builtin.command:
+    argv:
+      - lpadmin
+      - -p
+      - "{{ zj58_queue_name }}"
+      - -v
+      - "{{ zj58_device_uri }}"
+      - -P
+      - "{{ zj58_ppd_path }}"
+      - -E
+      - -o
+      - printer-is-shared=true
+  when: zj58_queue.rc != 0
+  notify: zj58 test print
+  tags: [cups, queue]
+
+- name: The printer queue is shared
+  ansible.builtin.command:
+    argv:
+      - lpadmin
+      - -p
+      - "{{ zj58_queue_name }}"
+      - -o
+      - printer-is-shared=true
+  changed_when: false
+  tags: [cups, queue, airprint]
+
+- name: The printer queue is enabled and accepting jobs
+  ansible.builtin.command:
+    argv:
+      - "{{ item }}"
+      - "{{ zj58_queue_name }}"
+  loop:
+    - cupsenable
+    - cupsaccept
+  changed_when: false
+  tags: [cups, queue]
+
+- name: Test page is present
+  ansible.builtin.copy:
+    content: "{{ zj58_test_text }}"
+    dest: "{{ zj58_test_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  tags: [cups, test]

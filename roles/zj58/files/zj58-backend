@@ -1,0 +1,55 @@
+#!/bin/sh
+# CUPS backend for the Zijiang ZJ-58 over the kernel usblp driver.
+#
+# CUPS' standard `usb` backend (libusb) fails on this printer with
+# LIBUSB_ERROR_IO, while the kernel usblp driver accepts the same raster
+# data. This backend pipes the job straight to the character device instead.
+#
+# Device URI: zj58:/dev/usb/lp0
+#
+# cupsd invokes a backend as
+#
+#     zj58 job-id user title copies options [file]
+#
+# so the device URI is not an argument: cupsd exports it as DEVICE_URI. The
+# job payload is either the spool file given as the sixth argument or, when
+# cupsd omits it, whatever arrives on stdin.
+#
+# usblp's write path blocks until the printer accepts the data, which is the
+# flow control we want. Earlier versions of this backend chunked and paced
+# the writes, but the stalls that motivated that were the printer's power
+# supply sagging under load, not the transfer.
+
+set -eu
+
+# Discovery mode: `lpinfo -v` runs backends with no arguments and parses the
+# "direct <uri> ..." lines they print.
+if [ "$#" -eq 0 ]; then
+    echo 'direct zj58:/dev/usb/lp0 "Zijiang ZJ-58 (usblp)" "ZJ-58"'
+    exit 0
+fi
+
+device="${DEVICE_URI-}"
+device="${device#zj58:}"
+
+# Refuse anything that is not an absolute device path. Without this check a
+# malformed invocation would happily write the job into a file in cupsd's
+# working directory.
+case "$device" in
+    /dev/?*) ;;
+    *)
+        echo "zj58: DEVICE_URI='${DEVICE_URI-}' does not name a device" >&2
+        exit 1
+        ;;
+esac
+
+if [ ! -c "$device" ]; then
+    echo "zj58: $device is not a character device" >&2
+    exit 1
+fi
+
+if [ -n "${6-}" ]; then
+    exec cat "$6" > "$device"
+fi
+
+exec cat > "$device"

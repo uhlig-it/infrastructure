@@ -1,0 +1,33 @@
+---
+# Handler order matters: cups is restarted first, then the queue is refreshed
+# against the new filter/PPD, and only then is a test page queued. Ansible
+# runs notified handlers in definition order.
+
+- name: restart cups
+  ansible.builtin.service:
+    name: cups
+    state: restarted
+
+- name: zj58 queue refresh
+  ansible.builtin.command:
+    argv:
+      - lpadmin
+      - -p
+      - "{{ zj58_queue_name }}"
+      - -v
+      - "{{ zj58_device_uri }}"
+      - -P
+      - "{{ zj58_ppd_path }}"
+      - -E
+      - -o
+      - printer-is-shared=true
+
+- name: zj58 test print
+  ansible.builtin.command:
+    argv:
+      - lp
+      - -d
+      - "{{ zj58_queue_name }}"
+      - "{{ zj58_test_file }}"
+  when: zj58_test_print | bool
+  changed_when: true
