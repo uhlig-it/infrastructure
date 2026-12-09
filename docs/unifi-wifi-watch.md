@@ -167,4 +167,4 @@ The webhook is `local_only`, so run the `curl` on opus. A `200` with no error in
 - `roles/unifi-wifi-watch/` — script, templates, thresholds.
 - `playbooks/services/unifi-wifi-watch.yml` — deployment.
 - `docs/shop-machine-dashboard.md` — the VMUI dashboard convention.
-- The 2026-12-07 incident notes live in the `wifi-broken` workspace (`wifi-handover.md`).
+- `investigations/wifi-downlink-stall-2026-12.md` — the 2026-12-07 incident: evidence, ruled-out hypotheses, and the reboot verification behind the thresholds.
