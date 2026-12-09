@@ -1,0 +1,18 @@
+---
+# ZJ-58 thermal printer on a Raspberry Pi Zero 2 W.
+# Tailscale is configured by playbooks/fleet/tailscale.yml.
+# The printer is shared on the LAN via CUPS + Avahi (AirPrint) and published
+# on the tailnet as the Tailscale Service `svc:thermoking` (see roles/zj58).
+- name: thermoking ZJ-58 printer
+  hosts: thermoking
+  gather_facts: true
+  roles:
+    - role: suhlig.foundation.minimal
+      become: true
+      tags: [suhlig]
+    - role: suhlig.foundation.raspberry_pi
+      become: true
+      tags: [suhlig, raspi, raspberry, pi]
+    - role: zj58
+      become: true
+      tags: [zj58, cups, printer, airprint]

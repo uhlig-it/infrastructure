@@ -1,0 +1,81 @@
+---
+# zj58: CUPS driver and queue for the Zijiang ZJ-58 thermal printer.
+#
+# The driver (klirichek/zj-58) is a classic CUPS raster filter. It is pinned to
+# a commit because upstream has been dormant since 2019; bump the pin only
+# after a test print on the target OS (Debian 13 / CUPS 2.4 currently).
+#
+# This role is intentionally independent of the host name: it can run on any
+# Raspberry Pi that has the printer on USB.
+
+zj58_repo: https://github.com/klirichek/zj-58.git
+zj58_version: 64743565df4379098b68a197d074c86617a8fc0a
+
+zj58_src_dir: /usr/local/src/klirichek/zj-58
+zj58_build_dir: /usr/local/src/klirichek/zj-58-build
+zj58_filter_path: /usr/lib/cups/filter/rastertozj
+zj58_ppd_dir: /usr/share/cups/model/zjiang
+zj58_ppd_path: "{{ zj58_ppd_dir }}/zj58.ppd"
+# CUPS' libusb USB backend fails on this printer; this role ships a tiny
+# backend that writes to the kernel usblp character device instead.
+zj58_backend_path: /usr/lib/cups/backend/zj58
+zj58_usblp_device: /dev/usb/lp0
+# usblp prefers an interface's bidirectional alternate setting. This printer
+# advertises one, but its bulk-IN endpoint never answers: usblp's status poll
+# fails with -EPIPE and writes to the device fail with EIO. proto_bias=1 pins
+# the unidirectional alternate setting, which only uses the bulk-OUT endpoint.
+zj58_usblp_proto_bias: 1
+
+# cupsd writes one page_log line per printed page (PageLog in
+# cups-files.conf). PageLogFormat in cupsd.conf must hold a real format
+# string: the Debian/Raspberry Pi OS build ships the directive bare, which
+# cupsd parses as NULL and treats as "page logging disabled".
+zj58_page_log_format: >-
+  %p %u %j %T %P %C %{job-billing} %{job-originating-host-name} %{job-name}
+  %{media} %{sides}
+
+# Page-size choice the PPD defaults to. macOS sends PageSize as a millimetre
+# string ("57.86x105.13mm" for the PPD's 164x298 pt choice), which
+# cups-filters cannot map back to a PPD choice, so AirPrint jobs fall back to
+# whichever size is named here regardless of the size chosen in the print
+# dialog. 58x105mm gives readable text on an article page; 58x65mm prints the
+# whole page much smaller. This must name one of the PPD's PageSize choices.
+zj58_default_page_size: X48MMY105MM
+
+zj58_packages:
+  - cups
+  - cups-client
+  - cups-filters
+  - avahi-daemon
+  - avahi-utils
+  - libnss-mdns
+  - build-essential
+  - cmake
+  - libcups2-dev
+  - libcupsimage2-dev
+  - git
+  - usbutils
+
+zj58_queue_name: Thermoking
+
+# Device URI used by the queue. The custom backend writes to the usblp
+# character device; override to usb://... to experiment with libusb.
+zj58_device_uri: "zj58:{{ zj58_usblp_device }}"
+
+# Share the queue via DNS-SD so Avahi advertises it for AirPrint.
+zj58_shared: true
+
+# CUPS listens on localhost plus these addresses. The LAN address comes from
+# the default route; the Tailscale address is added when tailscaled is up.
+# Set zj58_cups_web_interface to "Yes" to keep the CUPS web UI.
+zj58_lan_address: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+zj58_tailscale_address: ""
+zj58_cups_web_interface: "No"
+
+# Print a page whenever the filter, PPD or queue changes.
+zj58_test_print: true
+zj58_test_file: /tmp/zj58-testpage.txt
+zj58_test_text: |
+  Thermoking OK
+  ZJ-58
+  CUPS rastertozj

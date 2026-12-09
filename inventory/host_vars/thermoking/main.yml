@@ -1,0 +1,13 @@
+---
+ansible_user: suhlig
+# The host is reachable by its mDNS name until it joins the tailnet. Once
+# `thermoking` resolves via MagicDNS this can be dropped.
+ansible_host: thermoking.local
+
+# Tailscale identity: a fixed-purpose device, managed as a unit.
+tailscale_tags: [tag:appliance]
+tailscale_args: --accept-routes --ssh
+
+# The ZJ-58 queue. The host is shared on the LAN via mDNS/AirPrint; CUPS
+# listens on localhost, the LAN address and tailscale0 (see roles/zj58).
+zj58_queue_name: Thermoking

@@ -1,0 +1,19 @@
+galaxy_info:
+  description: Install the Zijiang ZJ-58 CUPS filter and share the printer via AirPrint
+  author: Steffen Uhlig
+  license: MIT
+  min_ansible_version: "2.9"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Ubuntu
+      versions:
+        - all
+  galaxy_tags:
+    - cups
+    - printer
+    - airprint
+    - thermal
+
+dependencies: []
