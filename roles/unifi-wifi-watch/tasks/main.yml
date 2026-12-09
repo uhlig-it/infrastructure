@@ -1,0 +1,133 @@
+---
+# UniFi WiFi downlink watchdog: install the script, the textfile metrics
+# config, the dedicated SSH key, the Home Assistant notification package and
+# the one-minute timer.
+- name: Config directory exists
+  ansible.builtin.file:
+    path: "{{ unifi_wifi_watch_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags: [configuration, unifi-wifi-watch]
+
+- name: Watchdog SSH key exists
+  ansible.builtin.command:
+    argv:
+      - ssh-keygen
+      - -t
+      - ed25519
+      - -N
+      - ""
+      - -C
+      - unifi-wifi-watch
+      - -f
+      - "{{ unifi_wifi_watch_ssh_key }}"
+    creates: "{{ unifi_wifi_watch_ssh_key }}"
+  become: true
+  tags: [ssh, unifi-wifi-watch]
+
+- name: Read the watchdog SSH public key
+  ansible.builtin.command: "cat {{ unifi_wifi_watch_ssh_key }}.pub"
+  register: unifi_wifi_watch_public_key
+  changed_when: false
+  become: true
+  tags: [ssh, unifi-wifi-watch]
+
+- name: Public key to add in UniFi
+  ansible.builtin.debug:
+    msg: >-
+      Add this key under Settings > System > Advanced > Device SSH
+      Authentication in the UniFi controller:
+      {{ unifi_wifi_watch_public_key.stdout }}
+  tags: [ssh, unifi-wifi-watch]
+
+- name: Watchdog script is installed
+  ansible.builtin.copy:
+    src: unifi-wifi-watch.py
+    dest: "{{ unifi_wifi_watch_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags: [unifi-wifi-watch]
+
+- name: Watchdog config is rendered
+  ansible.builtin.template:
+    src: config.json.j2
+    dest: "{{ unifi_wifi_watch_config_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  # The config carries the local-only HA webhook URL; keep it out of the log.
+  no_log: true
+  tags: [configuration, unifi-wifi-watch]
+
+- name: Home Assistant packages directory exists
+  ansible.builtin.file:
+    path: "{{ unifi_wifi_watch_ha_package | dirname }}"
+    state: directory
+    owner: suhlig
+    group: suhlig
+    mode: "0755"
+  become: true
+  tags: [ha, unifi-wifi-watch]
+
+- name: Home Assistant notification package is present
+  ansible.builtin.template:
+    src: unifi_wifi_watch.yaml.j2
+    dest: "{{ unifi_wifi_watch_ha_package }}"
+    owner: suhlig
+    group: suhlig
+    mode: "0644"
+    # The package contains Home Assistant's own Jinja; only the [[ ]]
+    # placeholders are rendered by Ansible.
+    variable_start_string: "[["
+    variable_end_string: "]]"
+    block_start_string: "[%"
+    block_end_string: "%]"
+  become: true
+  notify: Home Assistant is restarted
+  tags: [ha, unifi-wifi-watch]
+
+- name: Systemd units are present
+  ansible.builtin.template:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item | replace('.j2', '') }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - unifi-wifi-watch.service.j2
+    - unifi-wifi-watch.timer.j2
+  become: true
+  register: units
+  tags: [systemd, unifi-wifi-watch]
+
+- name: Watchdog timer is enabled and started
+  ansible.builtin.systemd:
+    name: unifi-wifi-watch.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ units.changed }}"
+  become: true
+  tags: [systemd, unifi-wifi-watch]
+
+- name: Watchdog logic self-test passes
+  ansible.builtin.command: "{{ unifi_wifi_watch_script }} --self-test"
+  become: true
+  changed_when: false
+  tags: [unifi-wifi-watch]
+
+- name: Apply the Home Assistant package before the first probe
+  ansible.builtin.meta: flush_handlers
+  tags: [ha, unifi-wifi-watch]
+
+- name: Initial watchdog run (dry-run)
+  ansible.builtin.command: "{{ unifi_wifi_watch_script }} --dry-run"
+  become: true
+  changed_when: false
+  failed_when: false
+  tags: [unifi-wifi-watch]

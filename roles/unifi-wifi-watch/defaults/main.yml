@@ -1,0 +1,62 @@
+---
+# UniFi WiFi downlink watchdog.
+#
+# reads the UniFi controller's per-client 5-minute stats from the local Mongo,
+# writes them to the node_exporter textfile collector, and (when armed) reboots
+# the AP serving a stalled client with a dedicated SSH key that the controller
+# has authorized. The AP is resolved from the client's current uplink, so the watchdog follows the client across the house.
+#
+# Dry-run is the default. Set unifi_wifi_watch_reboot_enabled: true in
+# inventory/host_vars/opus/main.yml (or pass -e on the command line) to arm it.
+
+unifi_wifi_watch_container: unifi
+unifi_wifi_watch_mongo_port: 27117
+unifi_wifi_watch_db: ace
+unifi_wifi_watch_stat_db: ace_stat
+
+# The client to watch: the Mac's uhlig.wlan identity (physical MAC).
+unifi_wifi_watch_client_mac: "5c:e9:1e:be:19:08"
+unifi_wifi_watch_client_name: "Mac/lima"
+unifi_wifi_watch_client_ssid: "uhlig.wlan"
+
+# Empty means any AP. A non-empty list restricts reboots to those AP base MACs.
+unifi_wifi_watch_allowed_aps: []
+
+unifi_wifi_watch_textfile_dir: /var/lib/node_exporter
+unifi_wifi_watch_state_dir: /var/lib/unifi-wifi-watch
+unifi_wifi_watch_config_dir: /etc/unifi-wifi-watch
+unifi_wifi_watch_config_file: "{{ unifi_wifi_watch_config_dir }}/config.json"
+unifi_wifi_watch_script: /usr/local/sbin/unifi-wifi-watch.py
+# Dedicated key; authorize the matching .pub in the controller's
+# Settings > System > Advanced > Device SSH Authentication.
+unifi_wifi_watch_ssh_key: "{{ unifi_wifi_watch_config_dir }}/id_ed25519"
+
+# Detection thresholds. The known failure was rx ~585 KB, tx ~1.6 KB,
+# 61 retries on 82 attempts; the healthy post-reboot bucket was rx ~3.6 MB,
+# tx ~1.6 MB, 178 retries on 4,598 attempts.
+unifi_wifi_watch_ping_count: 3
+unifi_wifi_watch_ping_timeout: 1
+unifi_wifi_watch_fail_threshold: 3
+unifi_wifi_watch_rx_min_bytes: 100000
+unifi_wifi_watch_tx_ratio_max: 0.05
+unifi_wifi_watch_retry_ratio_max: 0.30
+unifi_wifi_watch_tx_attempts_min: 20
+unifi_wifi_watch_stats_max_age_seconds: 900
+
+# Reboot policy. Keep false for the dry-run; arm it by setting true.
+unifi_wifi_watch_reboot_enabled: false
+unifi_wifi_watch_reboot_cooldown_seconds: 1800
+unifi_wifi_watch_reboot_max_per_day: 3
+unifi_wifi_watch_reboot_timeout_seconds: 30
+
+# Non-critical Home Assistant notification through a local-only webhook.
+# The package is installed by this role and calls the routine notify entity.
+unifi_wifi_watch_ha_package: /opt/homeassistant/packages/unifi_wifi_watch.yaml
+unifi_wifi_watch_ha_webhook_id: "unifi-wifi-watch-6f1c9d2e4b7a8c30"
+unifi_wifi_watch_ha_webhook_url: "http://127.0.0.1:8123/api/webhook/{{ unifi_wifi_watch_ha_webhook_id }}"
+unifi_wifi_watch_ha_webhook_timeout: 3
+# Use the mobile_app notify service (not notify.send_message) because the
+# passive interruption level and the tag/group need the provider data block.
+unifi_wifi_watch_ha_notify_service: "notify.mobile_app_iphone_15_pro_steffen"
+# Linked from the push text and used as the tap-through URL.
+unifi_wifi_watch_runbook_url: "https://github.com/uhlig-it/infrastructure/blob/main/docs/unifi-wifi-watch.md"

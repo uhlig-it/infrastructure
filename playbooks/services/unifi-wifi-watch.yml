@@ -1,0 +1,20 @@
+---
+# UniFi WiFi downlink watchdog.
+#
+# Deployed to opus, where the UniFi controller and the node_exporter textfile
+# collector live. It records the watched client's AP-side counters as
+# unifi_wifi_watch_* metrics (scraped by VictoriaMetrics through opus:9100) and,
+# when unifi_wifi_watch_reboot_enabled is true, reboots the AP serving a
+# confirmed downlink stall. It ships as a dry-run by default.
+#
+# Non-critical notices go through a local-only Home Assistant webhook; the
+# package is installed here and triggers a passive iOS push.
+- name: Deploy the UniFi WiFi downlink watchdog
+  hosts: opus
+  become: true
+  gather_facts: false
+  collections:
+    - community.docker
+  roles:
+    - role: unifi-wifi-watch
+  tags: [unifi-wifi-watch]
