@@ -1,0 +1,11 @@
+[Unit]
+Description=UniFi WiFi downlink watchdog
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart={{ unifi_wifi_watch_script }}
+StateDirectory=unifi-wifi-watch
+TimeoutStartSec=120
+Nice=10

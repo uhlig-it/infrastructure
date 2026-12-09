@@ -1,0 +1,32 @@
+# [[ ansible_managed ]]
+#
+# Non-critical notices from the UniFi WiFi downlink watchdog on opus.
+# Installed by playbooks/services/unifi-wifi-watch.yml; the watchdog POSTs to
+# the local-only webhook below. This is a routine (passive) iOS notification,
+# not a critical alert.
+automation:
+  - id: unifi_wifi_watch_notify
+    alias: "UniFi WiFi watchdog"
+    description: Non-critical notices from the UniFi downlink watchdog on opus.
+    mode: queued
+    max: 10
+    trigger:
+      - platform: webhook
+        webhook_id: "[[ unifi_wifi_watch_ha_webhook_id ]]"
+        allowed_methods: [POST]
+        local_only: true
+    action:
+      - action: [[ unifi_wifi_watch_ha_notify_service ]]
+        continue_on_error: true
+        data:
+          title: "WiFi watchdog"
+          message: |
+            {{ trigger.json.message | default('WiFi watchdog event') }}
+
+            Runbook: [[ unifi_wifi_watch_runbook_url ]]
+          data:
+            tag: "unifi-wifi-watch"
+            group: unifi-wifi-watch
+            url: "[[ unifi_wifi_watch_runbook_url ]]"
+            push:
+              interruption-level: passive

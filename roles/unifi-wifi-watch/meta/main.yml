@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: unifi_wifi_watch
+  author: suhlig
+  description: UniFi WiFi downlink watchdog
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+dependencies: []
