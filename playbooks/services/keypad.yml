@@ -1,8 +1,8 @@
 ---
 # Source: github.com/uhlig-it/mqtt-keypad
 # Builds the reader from the app checkout and installs it on every keypad host.
-# pi5 is the development host until the receiver moves to the shop. See ADR
-# 0003 in docs/adr/0003-keypad-pin-entry.md.
+# The receiver lives in the shop; see ADR 0003 in
+# docs/adr/0003-keypad-pin-entry.md.
 - name: Deploy the keypad reader
   hosts: keypads
   become: true

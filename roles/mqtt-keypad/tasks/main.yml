@@ -30,7 +30,7 @@
 
 # triggerhappy holds every /dev/input/event* device; a second reader receives
 # no events while it runs. Masking it loses no current function (no triggers
-# are configured on pi5) and releases the keypad to the reader.
+# are configured on the keypad host) and releases the keypad to the reader.
 - name: triggerhappy is masked on keypad hosts
   ansible.builtin.command:
     cmd: systemctl mask {{ item }}
@@ -113,6 +113,9 @@
              (mqtt_keypad_mqtt_url | urlsplit('port') | default(1883, true)) }}
         MQTT_USER: "{{ mqtt_keypad_mqtt_url | urlsplit('username') | default('keypad', true) }}"
         MQTT_PASSWORD: "{{ mqtt_keypad_password }}"
+        # One client id per host: two readers sharing the default id take
+        # over each other's session and keep reconnecting.
+        MQTT_CLIENT_ID: "mqtt-keypad-{{ inventory_hostname }}"
         KEYPAD_ACTION: "{{ mqtt_keypad_action }}"
         KEYPAD_DEVICE: "{{ inventory_hostname }}"
         KEYPAD_RETRY_INTERVAL: "{{ mqtt_keypad_retry_interval }}"
