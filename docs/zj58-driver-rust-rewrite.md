@@ -1,18 +1,17 @@
 # Replacing `rastertozj` with a Rust driver — plan
 
-Status: planned, not started. The trigger for writing it is documented in [`investigations/zj58-printing-2026-12.md`](../investigations/zj58-printing-2026-12.md). Do not start implementation before the open experiments there are resolved; the first milestone, however, is useful regardless of their outcome.
+Status: planned, not started. The investigation that prompted it is complete and its outcome matters here: [`investigations/zj58-printing-2026-12.md`](../investigations/zj58-printing-2026-12.md) found the printing failures were caused by an underpowered printer supply, not by the filter. **No defect in `rastertozj` is known**, and no filter change is required today. This plan is therefore a maintainability decision — own the code, control its behaviour, and make it testable — rather than a fix for a live problem.
 
 ## Why own the driver
 
-The ZJ-58 support we depend on is [`klirichek/zj-58`](https://github.com/klirichek/zj-58): a CUPS filter (`rastertozj`, written in C) plus a PPD. It has been dormant since 2019, and this year's failures showed we need behaviour the upstream filter does not expose:
+The ZJ-58 support we depend on is [`klirichek/zj-58`](https://github.com/klirichek/zj-58): a CUPS filter (`rastertozj`, written in C) plus a PPD. It has been dormant since 2019. It works, but we own none of it, cannot test it, and have already hit two of its rough edges:
 
-- a configurable cap on dots per scanline (if the experiments show density is the lever),
-- a configurable raster block height,
-- optionally, paced output for printers whose USB stack cannot handle back-pressure.
+- it crashes with a segmentation fault when the `PPD` environment variable is unset (which makes debugging filters harder than it needs to be),
+- its behaviour (blank-line handling, block height, page feeding) is fixed and undocumented in the code, so any future printer quirk has to be worked around outside the filter.
 
-Patching a pinned upstream commit works for one or two changes but not for a set of tuning knobs, and any patch we apply disappears behind a version bump. The archived [`adafruit/zj-58`](https://github.com/adafruit/zj-58) is an earlier variant of the same design and is not an alternative.
+Patching a pinned upstream commit works for a one-off change, but not for a codebase we want to test and evolve. The archived [`adafruit/zj-58`](https://github.com/adafruit/zj-58) is an earlier variant of the same design and is not an alternative.
 
-This is not a rewrite for its own sake. The driver's job is small and well understood: read CUPS raster on stdin, write ESC/POS on stdout. Most of the value is in owning the knobs and in the test harness.
+The driver's job is small and well understood: read CUPS raster on stdin, write ESC/POS on stdout. Most of the value is in owning it and in the test harness.
 
 ## Scope
 
@@ -53,13 +52,13 @@ Output is the ESC/POS subset the upstream filter uses, and no more:
 
 Matching the upstream output exactly matters more than improving it: the printer has shown itself to react to small changes in block structure.
 
-## Knobs
+## Optional knobs
 
-Introduced only after the experiments, and off by default so that a drop-in replacement is byte-identical:
+None of these is needed today; the 2026-12 investigation retired the density-cap and pacing hypotheses. They are listed so the design keeps room for them, and they stay off by default so a drop-in replacement is byte-identical:
 
-- `--max-block-lines N` (default 24) — raster block height.
-- `--max-ink-percent P` (default: disabled) — when a scanline exceeds P percent set dots, thin it (alternate dots) until it is below the cap. This is the suspected mitigation for dense image pages; whether it is appropriate depends on the experiment results.
-- `--pace-bytes-per-second B` (default: disabled) — write in chunks with a pause. The existing shell backend shows this is not needed with a healthy supply, so it stays opt-in.
+- `--max-block-lines N` (default 24) — raster block height. Useful only for experiments against a printer whose buffering behaves differently.
+- `--max-ink-percent P` (default: disabled) — thin scanlines above P percent dot coverage. This was the suspected mitigation for dense pages; it turned out the printer was under-powered, so this is a diagnostic, not a fix.
+- `--pace-bytes-per-second B` (default: disabled) — write in chunks with a pause. Also a diagnostic: with an adequate supply the printer keeps up at full speed.
 
 Knobs are passed as filter options (so the queue can set them via `lpadmin -o`), with a compiled-in default.
 
@@ -92,6 +91,6 @@ On-device checks after parity:
 
 ## Decision points
 
-- After the density experiments: whether the cap ships as a knob, and with what default.
 - After M1: whether parity is achievable on the whole corpus, or whether some pages legitimately need a different structure.
 - Before M3: whether to keep the PPD generated by upstream `ppdc`, or maintain our own copy.
+- Packaging: whether the role gains a Rust toolchain or consumes a pre-built binary.
