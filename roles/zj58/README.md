@@ -15,6 +15,14 @@ They look incidental and are load-bearing.
 - **CUPS starts after `network-online.target`.** cupsd binds its `Listen` addresses once at startup and gives up on any address that does not exist yet. The stock unit only orders after `network.target`, so a boot can leave cupsd with no LAN listener until it is restarted by hand. The role installs a systemd drop-in for the ordering.
 - **The page-size default set by the role.** macOS sends `PageSize` as a millimetre string, which `cups-filters` cannot map back to a PPD choice, so AirPrint jobs fall back to whatever the PPD names as default. `zj58_default_page_size` in `defaults/main.yml` decides the size clients actually get.
 
+## Location
+
+`zj58_location` sets the queue's `printer-location`. cupsd also publishes it as the DNS-SD `note` key, and macOS shows it as the printer's Location; the host's value lives in `inventory/host_vars/thermoking/main.yml`.
+
+With an empty value the queue is advertised as `<printer-info> @ <avahi host name>` — that is how cupsd builds the DNS-SD service name, and the host part is not settable per queue — so clients that display a location fall back to the host name. Set the location instead of renaming the host.
+
+The location is copied into the Mac's local queue when the printer is added. Changing it on the server affects printers added afterwards; an existing queue keeps the location it was created with until it is removed and added again.
+
 ## Power supply
 
 The printer draws about 750 mA at 12 V with higher peaks while the head fires. A 300 mA supply is not adequate: it makes jobs stall a few millimetres in, produces `-EPROTO` errors on the USB bus, disconnects the printer, and can wedge the Pi's USB port. Use a supply rated at 3 A or more (3.75 A is in use).

@@ -406,6 +406,19 @@
   changed_when: false
   tags: [cups, queue]
 
+- name: The queue's location matches the playbook
+  # printer-location is also the DNS-SD "note" key, which clients show as the
+  # printer's location. lpadmin accepts an empty value, which clears it.
+  ansible.builtin.command:
+    argv:
+      - lpadmin
+      - -p
+      - "{{ zj58_queue_name }}"
+      - -L
+      - "{{ zj58_location }}"
+  changed_when: false
+  tags: [cups, queue, airprint]
+
 - name: Test page is present
   ansible.builtin.copy:
     content: "{{ zj58_test_text }}"
