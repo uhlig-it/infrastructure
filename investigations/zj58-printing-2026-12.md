@@ -78,6 +78,8 @@ The cause is a startup race: `cupsd` binds every `Listen` address once and gives
 
 Fixed with a systemd drop-in for `cups.service` ordering it `After=network-online.target` and `Wants=network-online.target`. Verified by rebooting: the LAN listener is present immediately after boot, the error log contains no bind failures, and a job submitted to `192.168.10.236:631` completed.
 
+The packaged file had also accumulated six copies of the LAN `Listen` line, a side effect of repeated `cupsctl` rewrites, so every cupsd start logged `Duplicate listen address "192.168.10.236" ignored` five times. The role now collapses duplicates, keeping the one inside its managed block; `cupsd -t` is clean and both listeners survive the restart.
+
 ## Experiments run on 2026-12-10
 
 1. **Dense stream at reduced rate** (1 KB/s, 0.2 KB/s): completes. With the old supply it failed at 12,800 B.

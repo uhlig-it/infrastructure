@@ -197,6 +197,24 @@
   notify: restart cups
   tags: [cups, config]
 
+- name: Duplicate listen directives are collapsed
+  # Repeated cupsctl rewrites and earlier blockinfile placements left six
+  # copies of the LAN address. cupsd only warns about them ("Duplicate
+  # listen address ... ignored"), but each copy is a chance for a later
+  # rewrite to drop the one inside this role's block. The lookahead removes
+  # every copy that still has another copy after it, so the survivor is the
+  # last one, which is in the managed block at the end of the file.
+  ansible.builtin.replace:
+    path: /etc/cups/cupsd.conf
+    regexp: >-
+      (?ms)^Listen {{ item }}:631$\n(?=.*^Listen {{ item }}:631$)
+  loop:
+    - "{{ zj58_lan_address }}"
+    - "{{ zj58_tailscale_address }}"
+  when: item | length > 0
+  notify: restart cups
+  tags: [cups, config]
+
 - name: CUPS unit drop-in directory exists
   ansible.builtin.file:
     path: /etc/systemd/system/cups.service.d
