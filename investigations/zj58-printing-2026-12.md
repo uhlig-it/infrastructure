@@ -24,7 +24,7 @@ The backend now reads `DEVICE_URI`, accepts the spool file from `$6` (falling ba
 
 Early on, `usblp`'s default bidirectional mode (alt 1) failed its status read (`usblp0: failed reading printer status (-32)`) and writes errored out. Pinning the unidirectional setting (alt 0) via `/etc/modprobe.d/zj58-usblp.conf` (`options usblp proto_bias=1`) made printing work, so the workaround was kept.
 
-**It was retired on 2026-12-10 after re-testing on the adequate supply.** In bidirectional mode the status reads now work, the dense stream writes at full speed (`cat exit=0`) and a CUPS job completes with zero read or write errors. The original symptom was another manifestation of the failing 300 mA supply, not a property of the printer's IN endpoint. The role now removes that modprobe.d file and leaves `usblp` at its default.
+**It was retired on 2026-12-10 after re-testing on the adequate supply.** In bidirectional mode the status reads now work, the dense stream writes at full speed (`cat exit=0`) and a CUPS job completes with zero read or write errors. The original symptom was another manifestation of the failing 300 mA supply, not a property of the printer's IN endpoint. The modprobe.d file was removed; the role no longer configures `usblp` beyond loading it.
 
 ### 3. LAN clients could not reach the queue (fixed)
 
