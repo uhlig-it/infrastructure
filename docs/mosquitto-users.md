@@ -119,6 +119,7 @@ If you cannot recover a password and do not want to rotate it, **omit that ident
 - `$SYS/broker/connection/shop.shop/state` is `1` on opus.
 - Home Assistant's MQTT integration is loaded; the kiosk is connected; the Tasmota plugs read `Online`.
 - After the readers are deployed, `werkstatt/keypad/available` is `online` on shop and `home/keypad/available` is `online` on pi5. The pi5 reader is publish-only: there is no home alarm to consume `home/keypad/input`.
+- Use `scripts/read-home-keypad.sh` to read `home/keypad/available` and other home keypad topics without putting the broker password on the command line.
 
 ## Pruning a user
 
