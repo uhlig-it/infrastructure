@@ -20,11 +20,6 @@ zj58_ppd_path: "{{ zj58_ppd_dir }}/zj58.ppd"
 # backend that writes to the kernel usblp character device instead.
 zj58_backend_path: /usr/lib/cups/backend/zj58
 zj58_usblp_device: /dev/usb/lp0
-# usblp prefers an interface's bidirectional alternate setting. This printer
-# advertises one, but its bulk-IN endpoint never answers: usblp's status poll
-# fails with -EPIPE and writes to the device fail with EIO. proto_bias=1 pins
-# the unidirectional alternate setting, which only uses the bulk-OUT endpoint.
-zj58_usblp_proto_bias: 1
 
 # cupsd writes one page_log line per printed page (PageLog in
 # cups-files.conf). PageLogFormat in cupsd.conf must hold a real format

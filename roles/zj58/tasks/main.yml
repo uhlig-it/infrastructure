@@ -36,27 +36,22 @@
     state: absent
   tags: [cups, usblp]
 
-- name: usblp is pinned to the unidirectional protocol
-  # The ZJ-58 advertises a bidirectional alternate setting whose bulk-IN
-  # endpoint never answers. usblp picks that setting by default, its status
-  # poll fails with -EPIPE, and every job's write fails with EIO. Forcing the
-  # unidirectional setting avoids the dead endpoint entirely.
-  ansible.builtin.copy:
-    dest: /etc/modprobe.d/zj58-usblp.conf
-    content: |
-      # Managed by Ansible (role zj58).
-      options usblp proto_bias={{ zj58_usblp_proto_bias }}
-    owner: root
-    group: root
-    mode: "0644"
-  register: zj58_usblp_conf
+- name: A stale usblp protocol bias is removed
+  # An earlier version pinned usblp to the unidirectional alternate setting
+  # because the printer's status reads failed and writes errored out. Both
+  # symptoms were the printer's underrated power supply; with an adequate one
+  # the default bidirectional mode works and is left alone.
+  ansible.builtin.file:
+    path: /etc/modprobe.d/zj58-usblp.conf
+    state: absent
+  register: zj58_usblp_bias
   tags: [cups, usblp]
 
-- name: The usblp kernel driver is unloaded to apply new options
+- name: The usblp kernel driver is unloaded to drop stale options
   community.general.modprobe:
     name: usblp
     state: absent
-  when: zj58_usblp_conf is changed
+  when: zj58_usblp_bias is changed
   tags: [cups, usblp]
 
 - name: The usblp kernel driver is loaded
