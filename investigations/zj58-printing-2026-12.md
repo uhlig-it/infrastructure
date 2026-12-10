@@ -86,17 +86,38 @@ Fixed with a systemd drop-in for `cups.service` ordering it `After=network-onlin
 
 The originally planned experiment against the weak supply was dropped: its 300 mA rating makes it unfit for this printer regardless of any software behaviour.
 
-## Re-verification of the configuration claims (2026-12-10)
+## Claim audit: what survives the supply explanation (2026-12-10)
 
-With the adequate supply in place, each non-obvious requirement was re-tested rather than assumed:
+Every requirement in the role was written while the 300 mA supply was still in place, so "it was needed at the time" proves nothing: the supply could have produced the same symptom. This audit therefore dates each claim against the supply diagnosis (finding 6, 2026-12-10 13:27) and re-tests it with an A/B whose result cannot depend on the printer's power state.
 
-- **Backend device URI:** with `DEVICE_URI` set the backend exits 0 writing to the device; without it, it refuses (`DEVICE_URI='' does not name a device`) and no file named after the job id is created.
-- **`Allow @LOCAL`:** removing it makes `lpstat -h <lan-ip>:631` return `Forbidden`; restoring it makes LAN access work again.
-- **`PageLogFormat`:** corrected above — a value works, an absent line works via cupsd's default, only the bare shipped directive disables logging.
-- **Page-size default:** the client's `PageSize=57.86x105.13mm` resolves to a 383×840 raster with the 105 mm default.
-- **Boot-time listen binding:** see finding 8.
+| claim | first written | predates the supply diagnosis | re-tested 2026-12-10 | result |
+| --- | --- | --- | --- | --- |
+| the backend reads `DEVICE_URI` and `$6`, not `$1` | 22a15be, 12-09 | yes | four invocations, no device writes | holds |
+| `<Location />` needs `Allow @LOCAL` | 22a15be, 12-09 | yes | line commented out, cupsd reloaded, LAN client retried | holds |
+| `PageLogFormat` needs a value | 22a15be, 12-09 | yes | value, bare, value, one page each | holds |
+| the PPD default is the size clients get | 22a15be, 12-09 | yes | millimetre `PageSize` against a `media` choice | holds |
+| cupsd starts after `network-online.target` | a194828, 12-10 | no | ordering, listeners and error log on the current boot | holds |
 
-The colord masking that predates this investigation was not re-verified; it addresses a D-Bus activation stall unrelated to the printer's USB path.
+The first four exercise no printer I/O at all, so the supply cannot influence them; the fifth is a systemd ordering property. Details:
+
+- **Backend arguments.** With no `DEVICE_URI` the backend exits 1 with `DEVICE_URI='' does not name a device`, including when `$1` is `/dev/usb/lp0` — so `$1` is ignored, not merely unused. With `DEVICE_URI=zj58:/dev/zj58null` (a `mknod` stand-in for the printer) and the payload in `$6` it exits 0 and creates no file named after the job id. A non-device URI is refused.
+- **`Allow @LOCAL`.** With the line, `lpstat -h 192.168.10.236:631 -p Thermoking` reports the queue. With it commented out and cupsd reloaded, the same call answers `lpstat: Invalid destination name in list "Thermoking"`: cupsd's 403 reaches `lpstat` as "no such queue", so a check for the word `Forbidden` misses it. Restoring the line restores the queue.
+- **`PageLogFormat`.** With the role's format string, printing one page grew `page_log` from 36 to 37 lines. With the directive reduced to bare `PageLogFormat`, the next page left it at 37. Restoring the value grew it to 38.
+- **Page size.** `PageSize=57.86x65.13mm` produced an 840-row (105 mm) raster, identical to `PageSize=57.86x105.13mm`, while `media=X48MMY65MM` produced 513 rows. The millimetre string is discarded and the PPD default is used; a `media` choice is honoured.
+- **Boot ordering.** `After=network-online.target` is present, cupsd is active, both the loopback and the `192.168.10.236:631` listeners exist, and this boot logged no `Unable to open listen socket`.
+
+**Colord masking** was re-tested the same day: unmasking colord, letting it become active and printing gave the same one-second job as with it masked, and colord stayed active afterwards. The D-Bus activation stall this once worked around does not reproduce on this host and version, so the masking is not load-bearing.
+
+## Incident: continuous blank feed from a hand-built test stream (2026-12-10)
+
+While re-testing the supply claim I wrote a hand-built ESC/POS stream straight to `/dev/usb/lp0`: `ESC @`, then one `GS v 0` block declaring 960 rows of 48 bytes, filled with `0xFF`, repeated three times. The first pass completed in 2 s. During the second pass the run was stopped and the writer killed, at which point the printer began feeding blank paper and kept going until its buffer drained. Nothing on the host was still writing to the device (`fuser` showed no holder), and the kernel logged no `-EPROTO` and made no power-cycle attempt; the printer stayed enumerated throughout.
+
+Two things went wrong, and both are now rules:
+
+1. **A direct write has no cancel.** The stream never entered a CUPS job, so `cancel -a` had nothing to act on. Removing the printer's power is the only guaranteed stop, and a printer power-cycle can wedge the Pi's USB port. Test printing now goes through the queue with a page bound and an automatic cancel deadline: [`tools/zj58-print-test.sh`](../tools/zj58-print-test.sh).
+2. **The block size was outside anything the printer has been shown to accept.** `rastertozj` does not emit large blocks: it emits `ESC @`, `ESC J 5`, then repeated `GS v 0` blocks whose header declares at most 19 rows (912 bytes). A single 46 KB block is untested territory, and what the printer did with the leftover bytes was an undefined state, not a print. Any content-stress test must be built from the driver's own output for this reason.
+
+The full-speed solid-black control passed once (46 KB written in 2 s, exit 0) and was abandoned rather than repeated, so the supply claim rests on finding 6 and the 33 KB density runs recorded in finding 7, not on this incident.
 
 ## Conclusions
 
@@ -104,6 +125,8 @@ The colord masking that predates this investigation was not re-verified; it addr
 - Keep the 3.75 A supply. The 300 mA unit must not be used.
 - The `usblp` unidirectional workaround was a symptom of the same supply fault and has been retired; the printer runs in the default bidirectional mode.
 - cupsd must start after the network is online, otherwise it boots without a LAN listener (finding 8).
+- Every requirement in the role predates the supply diagnosis and was re-confirmed afterwards by an A/B that does not touch the device, so none of them is a PSU artefact.
+- Test printing goes through the queue, never to the device: a CUPS job can be cancelled, a raw write cannot (see the incident above).
 - The remaining known limitation is operational only: a printer power-cycle wedges the Pi's USB port until the Pi reboots.
 
 ## Related
