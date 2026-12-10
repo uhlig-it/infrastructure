@@ -20,11 +20,11 @@ cupsd invokes a backend as `backend job-id user title copies options [file]` and
 
 The backend now reads `DEVICE_URI`, accepts the spool file from `$6` (falling back to stdin), and refuses to write anywhere that is not an absolute `/dev/...` character device.
 
-### 2. `usblp` bound the wrong alternate setting (fixed)
+### 2. `usblp` appeared to bind the wrong alternate setting (diagnosed, workaround retired)
 
-The printer advertises alt 0 (unidirectional, bulk-OUT only) and alt 1 (bidirectional, bulk-OUT plus a bulk-IN endpoint that never answers). `usblp` prefers bidirectional, then fails its status read (`usblp0: failed reading printer status (-32)`) and refuses writes.
+Early on, `usblp`'s default bidirectional mode (alt 1) failed its status read (`usblp0: failed reading printer status (-32)`) and writes errored out. Pinning the unidirectional setting (alt 0) via `/etc/modprobe.d/zj58-usblp.conf` (`options usblp proto_bias=1`) made printing work, so the workaround was kept.
 
-Fixed with `/etc/modprobe.d/zj58-usblp.conf`: `options usblp proto_bias=1`, which pins the unidirectional setting. This unit still needs it.
+**It was retired on 2026-12-10 after re-testing on the adequate supply.** In bidirectional mode the status reads now work, the dense stream writes at full speed (`cat exit=0`) and a CUPS job completes with zero read or write errors. The original symptom was another manifestation of the failing 300 mA supply, not a property of the printer's IN endpoint. The role now removes that modprobe.d file and leaves `usblp` at its default.
 
 ### 3. LAN clients could not reach the queue (fixed)
 
@@ -80,6 +80,7 @@ The originally planned experiment against the weak supply was dropped: its 300 m
 
 - No dot-coverage cap and no output pacing are needed. The filter's output is fine; the shell backend's plain `cat` is fine.
 - Keep the 3.75 A supply. The 300 mA unit must not be used.
+- The `usblp` unidirectional workaround was a symptom of the same supply fault and has been retired; the printer runs in the default bidirectional mode.
 - The remaining known limitation is operational only: a printer power-cycle wedges the Pi's USB port until the Pi reboots.
 
 ## Related
