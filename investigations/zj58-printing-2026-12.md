@@ -106,7 +106,7 @@ The first four exercise no printer I/O at all, so the supply cannot influence th
 - **Page size.** `PageSize=57.86x65.13mm` produced an 840-row (105 mm) raster, identical to `PageSize=57.86x105.13mm`, while `media=X48MMY65MM` produced 513 rows. The millimetre string is discarded and the PPD default is used; a `media` choice is honoured.
 - **Boot ordering.** `After=network-online.target` is present, cupsd is active, both the loopback and the `192.168.10.236:631` listeners exist, and this boot logged no `Unable to open listen socket`.
 
-**Colord masking** was re-tested the same day: unmasking colord, letting it become active and printing gave the same one-second job as with it masked, and colord stayed active afterwards. The D-Bus activation stall this once worked around does not reproduce on this host and version, so the masking is not load-bearing.
+**Colord masking** was re-tested the same day: unmasking colord, letting it become active and printing gave the same one-second job as with it masked, and colord stayed active afterwards. The D-Bus activation stall this once worked around does not reproduce on this host and version, so the masking was not load-bearing and its task was removed from the role.
 
 ## Incident: continuous blank feed from a hand-built test stream (2026-12-10)
 

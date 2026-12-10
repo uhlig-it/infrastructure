@@ -20,16 +20,6 @@
     cache_valid_time: 3600
   tags: [apt, cups, zj58]
 
-- name: CUPS color management is disabled
-  # cupsd blocks on colord's D-Bus activation on this headless host: colord
-  # registers and exits immediately, so every job waits for the D-Bus timeout
-  # before the filter chain proceeds. Masking it makes the lookup fail fast.
-  ansible.builtin.systemd:
-    name: colord
-    masked: true
-    state: stopped
-  tags: [cups, colord, hardening]
-
 - name: The usblp kernel driver is loaded
   community.general.modprobe:
     name: usblp
