@@ -38,9 +38,10 @@ Power-cycling the printer while it is attached wedges the Pi's USB port (`usb us
 
 ## Retired workarounds
 
-Both of these were added while the underrated supply was in place and were later removed; do not reintroduce them without new evidence.
+These were added while chasing symptoms and were later removed; do not reintroduce them without new evidence.
 
 - Pinning `usblp` to the unidirectional alternate setting (`proto_bias=1`). The printer's status channel works fine on an adequate supply; the `/etc/modprobe.d/zj58-usblp.conf` file was removed when that was found, and the role no longer configures `usblp` beyond loading it.
 - Chunked, paced or retrying writes in the backend. The printer keeps up at full speed; the backend is a plain copy to `/dev/usb/lp0`.
+- Masking `colord`. The D-Bus activation stall it worked around does not reproduce on this host: unmasked and active, a job completed in one second on 2026-12-10. The task was removed from the role.
 
 Background and evidence: [`investigations/zj58-printing-2026-12.md`](../../investigations/zj58-printing-2026-12.md).
