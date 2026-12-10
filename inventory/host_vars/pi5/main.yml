@@ -11,6 +11,11 @@ mqtt_broker_users: "{{ hostvars['opus'].mosquitto_users }}"
 
 gpio_pin: GPIO4
 
+# mqtt-keypad development reader (ADR 0003). It uses the keypads group's
+# password-free broker URL but publishes under `home`; there is no home alarm,
+# so it is publish-only and receives no result or alarm-state messages.
+mqtt_keypad_topic_prefix: home
+
 # The GPIO4 PIR sensor benefits from the transition history in Home Assistant.
 mqtt_gpio_binary_sensor_event_sensor: true
 mqtt_gpio_binary_sensor_name: Motion
