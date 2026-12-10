@@ -1,6 +1,6 @@
 # ADR 0003: Keypad PIN entry for the workshop alarm
 
-- **Status:** Proposed — decisions recorded 2026-12-06; implementation pending; the remaining open questions are future work
+- **Status:** Accepted — implemented and deployed to `shop` 2026-12-09; the remaining open questions are future work
 - **Date:** 2026-12-06
 - **Decision owners:** Steffen Uhlig
 - **Related:** [shop-alarm](https://github.com/uhlig-it/shop-alarm), [`playbooks/services/shop-alarm.yml`](../../playbooks/services/shop-alarm.yml), [`roles/shop-alarm`](../../roles/shop-alarm), [`roles/frigate`](../../roles/frigate), [`inventory/host_vars/pi5/main.yml`](../../inventory/host_vars/pi5/main.yml), [`inventory/host_vars/shop/main.yml`](../../inventory/host_vars/shop/main.yml), [ADR 0004](0004-shop-bridge-topic-scope.md), [ADR 0005](0005-fleet-language-policy.md), [shop-alarm runbook](https://github.com/uhlig-it/shop-alarm/blob/main/docs/runbook.md), [Siri and NFC front ends](https://github.com/uhlig-it/shop-alarm/blob/main/docs/siri-and-nfc.md)
@@ -261,7 +261,7 @@ The PIN change procedure is: update the vault value, redeploy `playbooks/service
 Everything else in the earlier draft is now decided. The following are future work, not v1 blockers:
 
 - **Arming from the keypad:** wanted, but later. A `PIN + *` or a second action in the same envelope. The `action` field and the policy seam are ready; v1 accepts only `disarm`.
-- **Metrics:** keypad attempt and lockout counters on `/metrics` and the werkstatt dashboard are a later addition. The audit events already carry `result`, `state` and `failures`, so counters can be derived without a reader or topic change.
+- **Metrics:** `werkstatt_keypad_attempts_total{result}`, `werkstatt_keypad_available` and `werkstatt_alarm_transitions_total{to,source}` are exported, and audit events are logged to stdout. Lockout counters and a dashboard panel remain a later addition; the audit events already carry `result`, `state` and `failures`.
 - **PIN-to-action map:** one secret per action and one audit label per action, replacing the single `KEYPAD_PIN`.
 - **Battery:** only if the hardware ever reports a level (see §8 Risks).
 
