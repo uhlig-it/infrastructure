@@ -277,6 +277,20 @@
   notify: restart cups
   tags: [cups, config, airprint]
 
+- name: Tailnet clients may use the queue
+  # tailscale0 is a point-to-point /32 interface, so @LOCAL (local subnet)
+  # does not match another tailnet node: requests from the tailnet get HTTP
+  # 403, which lpstat reports as "Invalid destination name". Allow the
+  # tailnet range explicitly whenever the tailnet listener is configured.
+  ansible.builtin.lineinfile:
+    path: /etc/cups/cupsd.conf
+    regexp: '^  Allow {{ zj58_tailscale_cidr | regex_escape }}$'
+    line: '  Allow {{ zj58_tailscale_cidr }}'
+    insertafter: '^  Allow @LOCAL$'
+    state: "{{ 'present' if zj58_tailscale_address | length > 0 else 'absent' }}"
+  notify: restart cups
+  tags: [cups, config, airprint, tailscale]
+
 - name: CUPS web interface matches the policy
   ansible.builtin.lineinfile:
     path: /etc/cups/cupsd.conf
