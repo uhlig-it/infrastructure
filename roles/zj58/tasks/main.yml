@@ -30,30 +30,6 @@
     state: stopped
   tags: [cups, colord, hardening]
 
-- name: A leftover usblp blacklist is removed
-  ansible.builtin.file:
-    path: /etc/modprobe.d/blacklist-usblp.conf
-    state: absent
-  tags: [cups, usblp]
-
-- name: A stale usblp protocol bias is removed
-  # An earlier version pinned usblp to the unidirectional alternate setting
-  # because the printer's status reads failed and writes errored out. Both
-  # symptoms were the printer's underrated power supply; with an adequate one
-  # the default bidirectional mode works and is left alone.
-  ansible.builtin.file:
-    path: /etc/modprobe.d/zj58-usblp.conf
-    state: absent
-  register: zj58_usblp_bias
-  tags: [cups, usblp]
-
-- name: The usblp kernel driver is unloaded to drop stale options
-  community.general.modprobe:
-    name: usblp
-    state: absent
-  when: zj58_usblp_bias is changed
-  tags: [cups, usblp]
-
 - name: The usblp kernel driver is loaded
   community.general.modprobe:
     name: usblp
