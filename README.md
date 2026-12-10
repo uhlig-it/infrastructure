@@ -34,6 +34,7 @@ This repo is public, so the workflow can check it out from the calling repo with
 - `playbooks/site.yml` — runs everything.
 - `roles/` — host-specific roles that are not shared library.
 - `scripts/` — local operator helpers; nothing here is deployed by a playbook.
+- `tools/` — host-side test harnesses, for example [`tools/zj58-print-test.sh`](tools/zj58-print-test.sh).
 - `docs/` — runbooks for individual deployments, for example [`docs/paseo.md`](docs/paseo.md).
 
 ## Usage
