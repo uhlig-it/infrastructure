@@ -1,0 +1,31 @@
+# zj58
+
+Installs and configures the Zijiang ZJ-58 thermal printer on a Raspberry Pi as a CUPS queue, shared to the LAN via Avahi/AirPrint and to the tailnet.
+
+The driver is [`klirichek/zj-58`](https://github.com/klirichek/zj-58): `rastertozj` converts CUPS raster to ESC/POS, and `zj58.ppd` describes the printer. Both are built from a pinned commit.
+
+## Do not remove these
+
+They look incidental and are load-bearing.
+
+- **The backend reads `DEVICE_URI` and the spool file argument `$6`.** cupsd invokes a backend as `backend job-id user title copies options [file]`, so `$1` is the job id, not the device URI. Using `$1` writes the job into a file named after the job.
+- **`Allow @LOCAL` in `<Location />`.** The packaged `cupsd.conf` allows nothing, so without it every non-localhost client gets `Forbidden` and AirPrint cannot add or print the queue.
+- **A real `PageLogFormat` in `cupsd.conf`.** Debian/Raspberry Pi OS ship the directive bare; cupsd parses that as NULL and silently stops writing `page_log`.
+- **The page-size default set by the role.** macOS sends `PageSize` as a millimetre string, which `cups-filters` cannot map back to a PPD choice, so AirPrint jobs fall back to whatever the PPD names as default. `zj58_default_page_size` in `defaults/main.yml` decides the size clients actually get.
+
+## Power supply
+
+The printer draws about 750 mA at 12 V with higher peaks while the head fires. A 300 mA supply is not adequate: it makes jobs stall a few millimetres in, produces `-EPROTO` errors on the USB bus, disconnects the printer, and can wedge the Pi's USB port. Use a supply rated at 3 A or more (3.75 A is in use).
+
+## Operational note
+
+Power-cycling the printer while it is attached wedges the Pi's USB port (`usb usb1-port1: attempt power cycle` and then silence). Reboot the Pi to recover. A powered hub between the Pi and the printer may avoid it.
+
+## Retired workarounds
+
+Both of these were added while the underrated supply was in place and were later removed; do not reintroduce them without new evidence.
+
+- Pinning `usblp` to the unidirectional alternate setting (`proto_bias=1`). The printer's status channel works fine on an adequate supply; the role now removes any leftover `/etc/modprobe.d/zj58-usblp.conf`.
+- Chunked, paced or retrying writes in the backend. The printer keeps up at full speed; the backend is a plain copy to `/dev/usb/lp0`.
+
+Background and evidence: [`investigations/zj58-printing-2026-12.md`](../../investigations/zj58-printing-2026-12.md).
