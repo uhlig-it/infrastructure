@@ -10,7 +10,8 @@ They look incidental and are load-bearing.
 
 - **The backend reads `DEVICE_URI` and the spool file argument `$6`.** cupsd invokes a backend as `backend job-id user title copies options [file]`, so `$1` is the job id, not the device URI. Using `$1` writes the job into a file named after the job.
 - **`Allow @LOCAL` in `<Location />`.** The packaged `cupsd.conf` allows nothing, so without it every non-localhost client gets `Forbidden` and AirPrint cannot add or print the queue.
-- **A real `PageLogFormat` in `cupsd.conf`.** Debian/Raspberry Pi OS ship the directive bare; cupsd parses that as NULL and silently stops writing `page_log`.
+- **Either no `PageLogFormat` line, or one with a value.** The packaged file ships the directive *bare*, which cupsd parses as NULL and then silently disables page accounting. Removing the line entirely is fine — cupsd falls back to its built-in default; the role sets an explicit format instead.
+- **CUPS starts after `network-online.target`.** cupsd binds its `Listen` addresses once at startup and gives up on any address that does not exist yet. The stock unit only orders after `network.target`, so a boot can leave cupsd with no LAN listener until it is restarted by hand. The role installs a systemd drop-in for the ordering.
 - **The page-size default set by the role.** macOS sends `PageSize` as a millimetre string, which `cups-filters` cannot map back to a PPD choice, so AirPrint jobs fall back to whatever the PPD names as default. `zj58_default_page_size` in `defaults/main.yml` decides the size clients actually get.
 
 ## Power supply
