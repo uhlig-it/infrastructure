@@ -18,6 +18,20 @@ They look incidental and are load-bearing.
 
 The printer draws about 750 mA at 12 V with higher peaks while the head fires. A 300 mA supply is not adequate: it makes jobs stall a few millimetres in, produces `-EPROTO` errors on the USB bus, disconnects the printer, and can wedge the Pi's USB port. Use a supply rated at 3 A or more (3.75 A is in use).
 
+## Testing the printer
+
+Never write bytes to the device directly. On 2026-12-10 a hand-built ESC/POS stream sent to `/dev/usb/lp0` made the printer feed blank paper continuously, and only removing its power stopped it: a direct write bypasses cupsd, so there is no job to cancel. The same stream also used one 46 KB raster block, where `rastertozj` emits blocks of 19 rows (912 bytes); nothing larger has been shown to work on this printer.
+
+Print through the queue, with a page bound and a cancel deadline:
+
+```command
+$ scp tools/zj58-print-test.sh thermoking.local:/tmp/
+$ ssh -t thermoking.local 'sudo sh /tmp/zj58-print-test.sh'          # one page, cancelled after 45 s
+$ ssh -t thermoking.local 'sudo sh /tmp/zj58-print-test.sh --stop'   # cancel everything, kill the writer
+```
+
+The script refuses to start when the queue is not empty, and cancels the job itself if it outlives its deadline.
+
 ## Operational note
 
 Power-cycling the printer while it is attached wedges the Pi's USB port (`usb usb1-port1: attempt power cycle` and then silence). Reboot the Pi to recover. A powered hub between the Pi and the printer may avoid it.
