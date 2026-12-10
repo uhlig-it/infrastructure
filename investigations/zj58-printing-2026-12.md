@@ -34,6 +34,8 @@ Early on, `usblp`'s default bidirectional mode (alt 1) failed its status read (`
 
 The packaged `cupsd.conf` contains a bare `PageLogFormat` directive with no format string. cupsd parses it as `CUPSD_VARTYPE_NULLSTRING`, which yields NULL, and `cupsdLogPage()` returns before opening the log. `/var/log/cups/page_log` was therefore never created. Fixed by supplying the format documented in `cupsd-logs(5)`.
 
+**Corrected on 2026-12-10:** it is the bare directive that disables logging, not the absence of the directive. An A/B with the line commented out showed a print still adding a line to `page_log` (32 → 33), because cupsd falls back to its built-in default format when the directive is absent. Both a value and a removed line work; the role sets a value deliberately.
+
 ### 5. macOS page-size requests do not match PPD choices (worked around)
 
 macOS sends `PageSize` as a millimetre string (e.g. `57.86x105.13mm`, which is the PPD's 164×298 pt size). `cups-filters` cannot map that string back to a PPD choice, and because `PageSize` takes precedence over `media`, the job falls back to the PPD's default page size. `media` itself is mapped correctly.
@@ -68,6 +70,14 @@ With the adequate supply, dot coverage does not matter:
 
 Note that job 41, which originally triggered this section, failed at 21:06 while the original supply was connected, and the later passes happened after the switch back to the adequate supply.
 
+### 8. cupsd bound its listen addresses before the address existed (fixed)
+
+After a reboot cupsd was listening only on `127.0.0.1:631`, so LAN clients and AirPrint could not reach the queue, and `cups.socket` only exposes the local Unix socket, so a remote client cannot wake it either.
+
+The cause is a startup race: `cupsd` binds every `Listen` address once and gives up on addresses that do not exist yet (`Unable to open listen socket for address 192.168.10.236:631 - Cannot assign requested address`). The stock unit orders only after `network.target`, while this host obtains its WiFi address later via NetworkManager. Restarting cups by hand after boot restored the listener, which made the fault easy to miss.
+
+Fixed with a systemd drop-in for `cups.service` ordering it `After=network-online.target` and `Wants=network-online.target`. Verified by rebooting: the LAN listener is present immediately after boot, the error log contains no bind failures, and a job submitted to `192.168.10.236:631` completed.
+
 ## Experiments run on 2026-12-10
 
 1. **Dense stream at reduced rate** (1 KB/s, 0.2 KB/s): completes. With the old supply it failed at 12,800 B.
@@ -76,11 +86,24 @@ Note that job 41, which originally triggered this section, failed at 21:06 while
 
 The originally planned experiment against the weak supply was dropped: its 300 mA rating makes it unfit for this printer regardless of any software behaviour.
 
+## Re-verification of the configuration claims (2026-12-10)
+
+With the adequate supply in place, each non-obvious requirement was re-tested rather than assumed:
+
+- **Backend device URI:** with `DEVICE_URI` set the backend exits 0 writing to the device; without it, it refuses (`DEVICE_URI='' does not name a device`) and no file named after the job id is created.
+- **`Allow @LOCAL`:** removing it makes `lpstat -h <lan-ip>:631` return `Forbidden`; restoring it makes LAN access work again.
+- **`PageLogFormat`:** corrected above — a value works, an absent line works via cupsd's default, only the bare shipped directive disables logging.
+- **Page-size default:** the client's `PageSize=57.86x105.13mm` resolves to a 383×840 raster with the 105 mm default.
+- **Boot-time listen binding:** see finding 8.
+
+The colord masking that predates this investigation was not re-verified; it addresses a D-Bus activation stall unrelated to the printer's USB path.
+
 ## Conclusions
 
 - No dot-coverage cap and no output pacing are needed. The filter's output is fine; the shell backend's plain `cat` is fine.
 - Keep the 3.75 A supply. The 300 mA unit must not be used.
 - The `usblp` unidirectional workaround was a symptom of the same supply fault and has been retired; the printer runs in the default bidirectional mode.
+- cupsd must start after the network is online, otherwise it boots without a LAN listener (finding 8).
 - The remaining known limitation is operational only: a printer power-cycle wedges the Pi's USB port until the Pi reboots.
 
 ## Related
