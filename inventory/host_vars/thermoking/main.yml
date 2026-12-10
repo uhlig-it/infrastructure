@@ -13,3 +13,6 @@ tailscale_args: --accept-routes --ssh
 # No tailscale_services entry: tailnet clients reach the queue directly at
 # ipp://thermoking:631/printers/Thermoking, so there is no svc:thermoking.
 zj58_queue_name: Thermoking
+# Shown as the printer's location in macOS; this was set by hand on the Mac
+# before the role managed it.
+zj58_location: Arbeitszimmer

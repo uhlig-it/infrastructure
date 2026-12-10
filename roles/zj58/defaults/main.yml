@@ -57,6 +57,14 @@ zj58_queue_name: Thermoking
 # character device; override to usb://... to experiment with libusb.
 zj58_device_uri: "zj58:{{ zj58_usblp_device }}"
 
+# Location advertised to clients: IPP printer-location, which cupsd also
+# publishes as the DNS-SD "note" key and macOS shows as the printer's
+# Location. Empty leaves the attribute unset, in which case the queue is
+# advertised as "<printer-info> @ <avahi host name>" and clients fall back to
+# the host part. The DNS-SD name itself is fixed by cupsd and cannot be
+# changed per queue.
+zj58_location: ""
+
 # Share the queue via DNS-SD so Avahi advertises it for AirPrint.
 zj58_shared: true
 
