@@ -65,6 +65,10 @@ zj58_shared: true
 # Set zj58_cups_web_interface to "Yes" to keep the CUPS web UI.
 zj58_lan_address: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
 zj58_tailscale_address: ""
+# The tailnet CGNAT range. tailscale0 is a point-to-point /32 interface, so
+# CUPS' @LOCAL (local subnet) never matches another tailnet node; the range
+# must be allowed explicitly while the tailnet listener is configured.
+zj58_tailscale_cidr: 100.64.0.0/10
 zj58_cups_web_interface: "No"
 
 # Print a page whenever the filter, PPD or queue changes.

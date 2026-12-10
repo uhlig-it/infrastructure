@@ -10,4 +10,6 @@ tailscale_args: --accept-routes --ssh
 
 # The ZJ-58 queue. The host is shared on the LAN via mDNS/AirPrint; CUPS
 # listens on localhost, the LAN address and tailscale0 (see roles/zj58).
+# No tailscale_services entry: tailnet clients reach the queue directly at
+# ipp://thermoking:631/printers/Thermoking, so there is no svc:thermoking.
 zj58_queue_name: Thermoking

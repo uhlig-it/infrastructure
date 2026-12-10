@@ -1,8 +1,11 @@
 ---
 # ZJ-58 thermal printer on a Raspberry Pi Zero 2 W.
 # Tailscale is configured by playbooks/fleet/tailscale.yml.
-# The printer is shared on the LAN via CUPS + Avahi (AirPrint) and published
-# on the tailnet as the Tailscale Service `svc:thermoking` (see roles/zj58).
+# The printer is shared on the LAN via CUPS + Avahi (AirPrint); on the tailnet
+# the queue is reached directly as ipp://thermoking:631/printers/Thermoking
+# (roles/zj58 adds and allows the tailnet listener). There is no Tailscale
+# Service for it: the queue needs no TLS proxy, and mDNS does not cross
+# tailscale0, so clients add the queue by URL either way.
 - name: thermoking ZJ-58 printer
   hosts: thermoking
   gather_facts: true
