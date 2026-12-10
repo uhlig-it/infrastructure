@@ -7,15 +7,21 @@
 # the reader does not interpret it.
 mqtt_keypad_action: disarm
 
+# Topic root. The production reader keeps the `werkstatt` prefix; the pi5
+# development reader sets `home` so its attempts never reach the workshop
+# alarm.
+mqtt_keypad_topic_prefix: werkstatt
+
 # Broker URL for the dedicated `keypad` user, e.g.
-# tcp://keypad@opus.tailnet-204f.ts.net:1883. Kept in the host's
-# vault (inventory/host_vars/<host>/secrets.yml). It carries no password: the
-# `keypad` entry in mosquitto_users is the master, and the role passes it as
-# MQTT_PASSWORD. Only the scheme, user, host and port are read from the URL.
+# tcp://keypad@opus.tailnet-204f.ts.net:1883. `inventory/group_vars/keypads.yml`
+# supplies the fleet default; override it per host when needed. The URL carries
+# no password: the `keypad` entry in mosquitto_users is the master, and the role
+# passes it as MQTT_PASSWORD. Only the scheme, user, host and port are read from
+# the URL.
 mqtt_keypad_mqtt_url: ""
 
 # The opus master list owns the password. The reader connects to opus, so it
-# reads the list from there even when it runs on pi5/shop.
+# reads the list from there even when it runs on shop or pi5.
 mqtt_keypad_password: >-
   {{ hostvars['opus'].mosquitto_users | default([])
      | selectattr('name', 'equalto', 'keypad')

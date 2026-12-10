@@ -14,8 +14,8 @@
       - mqtt_keypad_mqtt_url | urlsplit('scheme') | length > 0
       - mqtt_keypad_mqtt_url | urlsplit('hostname') | length > 0
     fail_msg: >-
-      Set mqtt_keypad_mqtt_url in this host's vaulted secrets to the opus broker
-      URL with a scheme and host (for example
+      Set mqtt_keypad_mqtt_url in the keypads group vars or this host's vaulted
+      secrets to the opus broker URL with a scheme and host (for example
       tcp://keypad@opus.tailnet-204f.ts.net:1883). The password comes from the
       `keypad` entry in mosquitto_users, not from this URL.
   tags: [ keypad, config ]
@@ -103,7 +103,7 @@
       binary: "{{ app_source }}/{{ mqtt_keypad_output_path.stdout }}"
       runtime_user: keypad
       groups: [ input ]
-      description: Keypad reader for the workshop alarm (ADR 0003)
+      description: "Keypad reader ({{ mqtt_keypad_topic_prefix }} prefix, ADR 0003)"
       environment:
         # The reader takes MQTT_USER/MQTT_PASSWORD separately, so the password
         # never has to be URL-encoded into the broker URL.
@@ -116,6 +116,7 @@
         # One client id per host: two readers sharing the default id take
         # over each other's session and keep reconnecting.
         MQTT_CLIENT_ID: "mqtt-keypad-{{ inventory_hostname }}"
+        TOPIC_PREFIX: "{{ mqtt_keypad_topic_prefix }}"
         KEYPAD_ACTION: "{{ mqtt_keypad_action }}"
         KEYPAD_DEVICE: "{{ inventory_hostname }}"
         KEYPAD_RETRY_INTERVAL: "{{ mqtt_keypad_retry_interval }}"

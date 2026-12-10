@@ -56,7 +56,7 @@ A consumer on another host reads the broker's list through `hostvars`:
 | `frigate` | Frigate, the availability guard (`mosquitto_stale_lwt_user`), the pi5 GPIO sensor, and the TouchKio kiosk on `ha-kiosk` | opus list; the three Ansible-managed consumers read it, the kiosk keeps a copy in `Arguments.json` |
 | `github-heartbeat` | the heartbeat container (`playbooks/services/github-heartbeat.yml`) | opus list; read by the play |
 | `mic-detector` | the `mic-smoke-test` helper (`playbooks/services/esp32-mic-node.yml`) | opus list; read by the play |
-| `keypad` | the mqtt-keypad reader on pi5/shop (`mqtt_keypad_mqtt_url`) | opus list; the role reads it via `hostvars['opus']` |
+| `keypad` | the mqtt-keypad readers on `shop` (production) and `pi5` (development) (`mqtt_keypad_mqtt_url`) | opus list; the role reads it via `hostvars['opus']` |
 | `mosquitto-exporter` | `mosquitto-prometheus-exporter` on opus | opus list; the play reads it (`mqtt` holds only endpoint/username) |
 | `mqtt-router` | `mqtt-router` on opus | opus list; the play rebuilds the URL |
 | `mqtt-bridge-shop` | the shop→opus bridge's `remote_username` | opus list; `machines/shop.yml` injects it into `mqtt_bridges` |
@@ -118,7 +118,7 @@ If you cannot recover a password and do not want to rotate it, **omit that ident
 - shop: the equivalent `mosquitto_sub` against `127.0.0.1:1883` for each local identity.
 - `$SYS/broker/connection/shop.shop/state` is `1` on opus.
 - Home Assistant's MQTT integration is loaded; the kiosk is connected; the Tasmota plugs read `Online`.
-- After the reader is deployed, `werkstatt/keypad/available` is `online`.
+- After the readers are deployed, `werkstatt/keypad/available` is `online` on shop and `home/keypad/available` is `online` on pi5. The pi5 reader is publish-only: there is no home alarm to consume `home/keypad/input`.
 
 ## Pruning a user
 
@@ -184,6 +184,7 @@ Every Ansible-managed consumer reads `mosquitto_users`. The vaulted URLs keep on
 3. Re-run the consumer's play so its rendered unit or config picks up the new value:
    - opus: `services/shop-alarm.yml`, `services/github-heartbeat.yml`, `services/mosquitto-exporter.yml`, `services/mqtt-router.yml`, `services/esp32-mic-node.yml`, and `machines/opus.yml` (also renders Frigate and the availability guard).
    - shop: `services/mqtt-blink1.yml`, `services/mqtt-gpio-binary-sensor.yml`, and `machines/shop.yml` (also renders switchbot and the bridge).
+   - keypads (`shop` and `pi5`): `services/keypad.yml` (re-renders the reader unit from opus's list).
    - pi5: `services/mqtt-gpio-binary-sensor.yml` (reads opus's list, runs locally).
 4. Update the consumers Ansible does not manage, by hand: Home Assistant's MQTT integration (UI), Tasmota devices pointing at either broker, and the mic node firmware if it holds `mic-detector`. TouchKio on `ha-kiosk` shares `frigate`, so rotating `frigate` also means `touchkio --setup` (or editing and re-encrypting `Arguments.json`). The Home Assistant login is a separate credential and is unaffected.
 
@@ -193,6 +194,7 @@ Every Ansible-managed consumer reads `mosquitto_users`. The vaulted URLs keep on
 - `$SYS` topics are not covered by `topic readwrite #` in Mosquitto ACLs; ADR 0004 must add explicit `read $SYS/#` rules for shop-alarm and the bridge.
 - The deploy workflow decrypts `inventory/group_vars/all/secrets.yml` only to extract the SSH key; host vaults are decrypted when a play targets a host. `mosquitto_users` living in host vaults does not affect the workflow.
 - An entry only reaches a broker when that broker's machine play runs. Adding `keypad` to opus's vault changes nothing on the broker until `playbooks/machines/opus.yml` regenerates the passwd file, and the keypad play's assertion checks the vault, not the live broker.
+- The pi5 keypad reader is a development instance with `TOPIC_PREFIX=home`; it uses the same `keypad` broker user as shop. When ADR 0004 adds ACLs, either include `home/keypad/*` for that user or give pi5 a separate identity.
 - Four consumers get the password by rebuilding a URL at render time: `mqtt-router`, `mqtt-blink1`, and `mqtt-gpio-binary-sensor` on pi5 and shop. The plays URL-encode the user and password (`urlencode`, plus `%2F` because Ansible's filter leaves `/` bare) and re-append the URL path, so a rotated password may contain `@ : / # % ?` or spaces and the URL still parses.
 - `mqtt_gpio_binary_sensor_mqtt_url` is not only a broker address: the app takes its publish topic from the URL **path** and exits with `no topic provided` when it is empty. Keep `/werkstatt/door` on shop and `/home/pi5/button` on pi5. The play preserves whatever path the URL carries; do not "clean up" the URL by dropping it.
 - Two consumers take the password as a bare config token, where URL encoding cannot help: the bridge writes `remote_password <value>` and the switchbot unit passes `--mqtt-password <value>`. Both are whitespace-delimited, so those two passwords must not contain whitespace. The URL consumers have no such restriction.

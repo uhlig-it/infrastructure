@@ -1,0 +1,7 @@
+---
+# mqtt-keypad readers (ADR 0003). Both connect directly to opus with the same
+# password-free broker URL; the password comes from the `keypad` entry in
+# opus's mosquitto_users. The production reader on shop keeps the `werkstatt`
+# prefix; pi5 overrides it with `home` for a publish-only development reader.
+mqtt_keypad_mqtt_url: "tcp://keypad@opus.tailnet-204f.ts.net:1883"
+mqtt_keypad_topic_prefix: werkstatt
