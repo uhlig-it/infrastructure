@@ -3,6 +3,7 @@ werkstatt/door:
   closed: [ cmnd/feinstaub/led/red: { message: "false" } ]
 werkstatt/radio/cmnd:
   "on": [ werkstatt/switch/switchbot/CC:26:79:A1:4A:B5/set: { message: "on" } ]
+  "off": [ werkstatt/switch/switchbot/CC:26:79:A1:4A:B5/set: { message: "on" } ] # SwitchBot toggles; no separate off
 werkstatt/strom/cmnd:
   on:  [ werkstatt/gosunds/cmnd/power: { message: "on" } ]
   off: [ werkstatt/gosunds/cmnd/power: { message: "off" } ]
@@ -14,3 +15,18 @@ werkstatt/licht/hinten/cmnd: # Translate the logical command topic into physical
 werkstatt/lightservo/state: # Translate the physical servo status into logical light state topic
   '{"13":{"angle":{"value":110,"unit":"°"}}}': [ werkstatt/licht/state: { message: "on" } ]
   '{"12":{"angle":{"value":110,"unit":"°"}}}': [ werkstatt/licht/state: { message: "off" } ]
+# Keypad channel commands from shop-alarm (ADR 0006). shop-alarm publishes this
+# only while the alarm is disarmed; mqtt-router only maps the channel here.
+werkstatt/keypad/channel:
+  "1-":
+    - werkstatt/licht/hinten/cmnd: { message: "off" }
+  "1+":
+    - werkstatt/licht/hinten/cmnd: { message: "on" }
+  "2+":
+    - werkstatt/radio/cmnd: { message: "on" }
+  "2-":
+    - werkstatt/radio/cmnd: { message: "off" }
+  "3+":
+    - werkstatt/strom/cmnd: { message: "on" }
+  "3-":
+    - werkstatt/strom/cmnd: { message: "off" }
