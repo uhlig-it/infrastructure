@@ -257,6 +257,8 @@ The PIN change procedure is: update the vault value, redeploy `playbooks/service
 
 ## 10. Open questions
 
+Resolved by [ADR 0006](0006-keypad-commands-while-disarmed.md): the disarmed-state actions use the `*`/channel command grammar without a PIN, and the device mapping lives in `mqtt-router`.
+
 1. **Other purposes while disarmed:** which actions should the keypad drive when the alarm is off, and how does the user select one? The options are the same PIN with a state-dependent meaning, a separate PIN per action, or a prefix/mode key. The transport reserves a mandatory `action` field; the selection UX and the PIN-to-action map are undecided.
 2. **Ownership of disarmed actions:** a future disarmed action will likely live in `shop-alarm` (same trust boundary and audit) rather than Home Assistant. Confirm when the first one is designed.
 
