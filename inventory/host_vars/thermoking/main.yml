@@ -6,7 +6,13 @@ ansible_host: thermoking.local
 
 # Tailscale identity: a fixed-purpose device, managed as a unit.
 tailscale_tags: [tag:appliance]
-tailscale_args: --accept-routes --ssh
+# No --accept-routes, overriding the fleet default in group_vars/all.
+# `opus` advertises 192.168.10.0/24, the LAN this host is on. Accepting that
+# route installs `192.168.10.0/24 dev tailscale0` in table 52, which wins over
+# the connected wlan0 route: replies to LAN clients then hairpin through opus
+# and are SNATed, so LAN clients (e.g. the Mac's AirPrint queue) get replies
+# from the wrong address and report the printer as not responding.
+tailscale_args: --ssh
 
 # The ZJ-58 queue. The host is shared on the LAN via mDNS/AirPrint; CUPS
 # listens on localhost, the LAN address and tailscale0 (see roles/zj58).

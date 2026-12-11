@@ -4,7 +4,12 @@ ansible_user: suhlig
 # A Tailscale Service host must be a tagged node. The tag is managed by the
 # fleet API playbooks from tailscale_tags; tailscale_up_skip is true, so the
 # role documents rather than applies it.
-tailscale_args: --accept-routes
+#
+# No --accept-routes: pascal is on the shop LAN (192.168.1.0/24) that `shop`
+# advertises. Accepting it shadows the connected route and hairpins shop-LAN
+# replies through shop, breaking inbound LAN connections (SSH, node_exporter).
+# It needs no home-LAN access: it reaches shop on the local LAN and publishes
+# OctoPrint as a Tailscale Service (nginx is bound to 127.0.0.1).
 tailscale_tags: [tag:appliance]
 
 # OctoPrint is published as a Tailscale Service: Tailscale terminates TLS and

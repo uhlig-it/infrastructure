@@ -6,4 +6,8 @@ ansible_user: pi
 
 # Tailscale identity. The kiosk is managed as pi; the appliance SSH rule allows
 # both suhlig and pi.
+#
+# No --accept-routes: the kiosk is on the home LAN (192.168.10.0/24) that opus
+# advertises, so accepting routes would shadow its connected route. It reaches
+# opus/Home Assistant by LAN address directly.
 tailscale_tags: [tag:appliance]

@@ -3,8 +3,16 @@
 timezone: Europe/Berlin
 
 # Tailscale defaults. Per-host overrides live in inventory/host_vars/.
+#
+# Route acceptance is opt-in. --accept-routes is all-or-nothing, and on a host
+# attached to an advertised subnet it installs that subnet's route in
+# Tailscale's table 52, which is consulted before the connected route. Replies
+# to LAN clients then hairpin through the subnet router and are SNATed, so LAN
+# clients see replies from the wrong address (this broke AirPrint to
+# thermoking). Only hosts that need the far LAN opt in: opus and shop (the
+# routers, for site-to-site) and soda (VictoriaMetrics scrapes both LANs).
 tailscale_up_skip: true
-tailscale_args: --accept-routes
+tailscale_args: ""
 # Tailnet name for the Tailscale API playbooks; "-" is the default tailnet of
 # the API token.
 tailscale_tailnet: "-"
