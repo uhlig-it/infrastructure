@@ -1,6 +1,6 @@
 # ADR 0006: Keypad commands without a PIN while disarmed
 
-- **Status:** Accepted — decision recorded; implementation pending
+- **Status:** Accepted — core implemented in code; deployment and on-hardware verification pending
 - **Date:** 2026-12-11
 - **Decision owners:** Steffen Uhlig
 - **Resolves:** ADR 0003 open questions 1 and 2 and the "Arming from the keypad" future-work item; the keypad selection UX, the disarmed-action policy, and the split of the device mapping to `mqtt-router`.
