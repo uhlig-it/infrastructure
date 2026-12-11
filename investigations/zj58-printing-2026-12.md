@@ -135,5 +135,5 @@ The full-speed solid-black control passed once (46 KB written in 2 s, exit 0) an
 
 - The driver is [`klirichek/zj-58`](https://github.com/klirichek/zj-58) (CUPS filter `rastertozj` plus PPD). The archived [`adafruit/zj-58`](https://github.com/adafruit/zj-58) is an earlier variant of the same approach.
 - The role that installs and configures all of this is `roles/zj58`.
-- A plan to replace the C filter with an implementation we own is in [`docs/zj58-driver-rust-rewrite.md`](../docs/zj58-driver-rust-rewrite.md).
+- Replacing the C filter with our own implementation was considered and rejected on 2026-12-11; the reasoning is recorded in [`docs/zj58-driver-rust-rejected.md`](../docs/zj58-driver-rust-rejected.md).
 - The printer exposes no paper status to the host: [`zj58-paper-status-2026-12.md`](zj58-paper-status-2026-12.md).
