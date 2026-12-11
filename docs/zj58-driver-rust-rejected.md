@@ -1,6 +1,30 @@
-# Replacing `rastertozj` with a Rust driver — plan
+# Replacing `rastertozj` with a Rust driver — rejected proposal
 
-Status: planned, not started. The investigation that prompted it is complete and its outcome matters here: [`investigations/zj58-printing-2026-12.md`](../investigations/zj58-printing-2026-12.md) found the printing failures were caused by an underpowered printer supply, not by the filter. **No defect in `rastertozj` is known**, and no filter change is required today. This plan is therefore a maintainability decision — own the code, control its behaviour, and make it testable — rather than a fix for a live problem.
+Status: **closed — decided against on 2026-12-11** (see [Decision](#decision-2026-12-11-not-proceeding)). The investigation that prompted it is complete and its outcome matters here: [`investigations/zj58-printing-2026-12.md`](../investigations/zj58-printing-2026-12.md) found the printing failures were caused by an underpowered printer supply, not by the filter. **No defect in `rastertozj` is known**, and no filter change is required today. The proposal was about maintainability — own the code, control its behaviour, make it testable — rather than a fix for a live problem. The rest of this page is kept as a record of the reasoning.
+
+## Decision (2026-12-11): not proceeding
+
+We will not port `rastertozj` to Rust. The reasons:
+
+- **There is no defect to fix.** The only live failure was the power supply; the filter does its job.
+- **Most of the value was the harness, and the harness does not need the rewrite.** A golden-file harness built against the existing binary delivers the observability on its own.
+- **The C code is small and readable.** Its knowledge is undocumented but not opaque; porting it buys safety and ergonomics, not capability.
+- **The cost is real.** A Rust toolchain or a cross-compiled artefact pipeline on a Pi Zero 2 W appliance, plus a second language in the infrastructure repo, for a component expected to change rarely if ever.
+- **Changing behaviour is the risky part, and we are not changing any.** Any future change needs first-hand printer knowledge that the rewrite would not have provided.
+
+What would reopen this: a defect in `rastertozj` that outlives a local patch; a required behaviour change (block size, pacing, a status path) the pinned C cannot be patched to meet; or a maintained drop-in replacement appearing upstream. The golden-file harness idea stays useful and is worth doing on its own.
+
+## What we know, and how we know it
+
+Two layers, and the decision rests on not confusing them.
+
+- **The ESC/POS command vocabulary is public.** Epson publishes the ESC/POS command references, and the ZJ-58 is sold as ESC/POS-compatible. The commands `rastertozj` emits (`ESC @`, `GS v 0`, `ESC J`, `GS V`, `ESC p`) are documented there.
+- **The printer's behavioural envelope is not public.** There is no Zijiang datasheet. The facts that matter are empirical: the largest raster block the firmware accepts (19 rows / 912 bytes works; a 46 KB block wedged the printer), its buffering, its blank-line and page-feed behaviour, and the total absence of status reporting ([`zj58-paper-status-2026-12.md`](../investigations/zj58-paper-status-2026-12.md)).
+- **`rastertozj` is readable source, not opaque firmware.** It is an ordinary ESC/POS emitter: its command set traces to the public docs, while its constants (block height, blank handling, feed) are undocumented trial-and-error tuning. That is know-how encoded in code, not reverse-engineered firmware.
+- **A port's correctness is defined against the filter, not the printer.** The oracle for a byte-for-byte replacement is `rastertozj`'s stdout on a recorded corpus, which is fully observable offline. First-hand printer knowledge is needed to *change* behaviour safely, not to *match* it.
+- **Independent observation of the printer is unsafe.** The documented way to observe it is through the queue — that is, through the filter — so the filter is also the only safe measurement channel; raw writes to `/dev/usb/lp0` previously wedged it.
+
+The crux: a replacement can be proven to match the filter without knowing the printer, but it cannot be safely improved without first-hand knowledge that is itself only obtainable through the filter.
 
 ## Why own the driver
 
@@ -75,22 +99,10 @@ On-device checks after parity:
 - print the same corpus through both filters on `thermoking`, with the USB error counter as the metric;
 - keep the upstream filter installed as a fallback for one release, selected by changing the PPD's `cupsFilter` line.
 
-## Milestones
-
-- **M0** — harness plus raster reader plus CLI. Independently useful; no change to the appliance.
-- **M1** — ESC/POS emitter with byte-identical output on the corpus.
-- **M2** — knobs added behind options, defaults unchanged; harness extended to cover them.
-- **M3** — role switches to the new filter; upstream remains available as a fallback for one release.
-
 ## Risks
 
 - **Semantic drift.** The upstream filter encodes a decade of small decisions (blank tails, page feeding, option handling). The golden harness is the mitigation; without it, this rewrite should not proceed.
 - **CUPS raster corner cases.** Big-endian rasters, 8-bit colour, and rasters wider than the head are untested paths today; the harness should cover at least the first and third.
 - **Performance.** A Pi Zero 2 W runs this on every page; a simple per-line loop is far below the printer's own speed, so this is not expected to be a constraint.
-- **Packaging.** The role currently builds the upstream project with CMake. A Rust filter means a toolchain on the build host or cross-compiled artefacts; decide this in M0, since it affects how the role installs the binary.
+- **Packaging.** The role currently builds the upstream project with CMake. A Rust filter would have meant a toolchain on the build host or cross-compiled artefacts, a packaging decision that affects how the role installs the binary.
 
-## Decision points
-
-- After M1: whether parity is achievable on the whole corpus, or whether some pages legitimately need a different structure.
-- Before M3: whether to keep the PPD generated by upstream `ppdc`, or maintain our own copy.
-- Packaging: whether the role gains a Rust toolchain or consumes a pre-built binary.
