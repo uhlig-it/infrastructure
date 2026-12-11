@@ -27,6 +27,10 @@ The location is copied into the Mac's local queue when the printer is added. Cha
 
 The printer draws about 750 mA at 12 V with higher peaks while the head fires. A 300 mA supply is not adequate: it makes jobs stall a few millimetres in, produces `-EPROTO` errors on the USB bus, disconnects the printer, and can wedge the Pi's USB port. Use a supply rated at 3 A or more (3.75 A is in use).
 
+## Paper status
+
+The printer does not report paper or lid state to the host. The USB printer-class `GET_PORT_STATUS` request stalls, the IEEE-1284 ID is empty, and every ESC/POS status command (`DLE EOT`, `GS r`, `ESC v`, `GS I`, ASB) is silent in both the normal and out-of-paper/lid-open states. Do not add a status query to the backend or expect `media-empty` from CUPS; a job that runs out of paper will block until cancelled. Evidence and options: [`investigations/zj58-paper-status-2026-12.md`](../../investigations/zj58-paper-status-2026-12.md).
+
 ## Testing the printer
 
 Never write bytes to the device directly. On 2026-12-10 a hand-built ESC/POS stream sent to `/dev/usb/lp0` made the printer feed blank paper continuously, and only removing its power stopped it: a direct write bypasses cupsd, so there is no job to cancel. The same stream also used one 46 KB raster block, where `rastertozj` emits blocks of 19 rows (912 bytes); nothing larger has been shown to work on this printer.
