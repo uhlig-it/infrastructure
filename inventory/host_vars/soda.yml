@@ -3,5 +3,9 @@ ansible_user: root
 
 # Tailscale identity.
 tailscale_tags: [tag:server]
+# Off-site: VictoriaMetrics scrapes the shop LAN (192.168.1.10-.12) and the
+# home Tasmota plugs, so this host has to accept both subnet routes. It is on
+# neither LAN, so there is no connected route to shadow.
+tailscale_args: --accept-routes
 
 # Hosts Concourse (web + worker + Postgres) and VictoriaMetrics.
