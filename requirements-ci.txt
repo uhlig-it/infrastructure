@@ -10,5 +10,5 @@ ansible-core==2.22.0
 # the last release and breaks with bcrypt >= 4.1 ("password cannot be longer
 # than 72 bytes"), so the two move together: do not raise bcrypt past 4.0.x
 # while passlib stays pinned here.
-passlib[bcrypt]==1.7.4
+passlib[bcrypt]==1.9.6
 bcrypt<4.1
