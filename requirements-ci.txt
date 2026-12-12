@@ -3,7 +3,7 @@
 # Pinned exactly so a dependency update arrives as a reviewable pull request
 # (Mend/Renovate, pip_requirements manager) instead of drifting with whatever
 # pip resolves on the day. Ansible Galaxy content lives in requirements.yml.
-ansible-core==2.22.0
+ansible-core==2.22.1
 
 # node_exporter accepts only bcrypt hashes in its web config, and
 # ansible.builtin.password_hash delegates bcrypt to passlib. passlib 1.7.4 is
