@@ -21,7 +21,7 @@ jobs:
         # picked.
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - name: Install Ansible
         # Versions are pinned in requirements-ci.txt so updates arrive as pull
         # requests. That file also carries the bcrypt toolchain the node
