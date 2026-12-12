@@ -33,27 +33,25 @@ Use three layers with one responsibility each:
 |---|---|---|---|
 | `digits` + `Enter` | disarm attempt | yes | `arming`, `armed_away`, `pending`, `triggered` |
 | `*0` + `Enter` | arm | no | `disarmed` |
-| `<channel><sign>` + `Enter` (for example `1-`, `1+`) | channel command | no | `disarmed` |
+| `<channel><sign>` + `Enter` (for example `3-`, `2+`) | channel command | no | `disarmed` |
 | anything else | `invalid` or `ignored` | – | – |
 
-The channel scheme is `1` lights, `2` radio, `3` power, with `+` for on and `-` for off. The radio is the exception: the SwitchBot has only a toggle, so `2+` and `2-` both toggle it, and a second press reaches the desired state. The keypad entry is `*`, then `0`, then `Enter` for arm; or the channel digits, then `+`/`-`, then `Enter` for a channel command. The plain digit sequence + `Enter` remains the disarm attempt.
+The channel scheme is `2` radio and `3` power, with `+` for on and `-` for off; channel `1` was removed on 2026-12-12 (see the update below) and stays reserved. The radio is the exception: the SwitchBot has only a toggle, so `2+` and `2-` both toggle it, and a second press reaches the desired state. The keypad entry is `*`, then `0`, then `Enter` for arm; or the channel digits, then `+`/`-`, then `Enter` for a channel command. The plain digit sequence + `Enter` remains the disarm attempt.
 
 The reader publishes a generic command label with an empty PIN:
 
 ```json
 {"pin":"","device":"shop","action":"cmd:0"}
-{"pin":"","device":"shop","action":"cmd:1-"}
+{"pin":"","device":"shop","action":"cmd:3-"}
 ```
 
-The reader knows only the input grammar. It does not know that `cmd:0` means arm or that `cmd:1-` means lights off. `shop-alarm` maps `cmd:0` to the arm path and forwards `cmd:<channel><sign>` to `mqtt-router`; the router maps the channel to the device.
+The reader knows only the input grammar. It does not know that `cmd:0` means arm or that `cmd:3-` means power off. `shop-alarm` maps `cmd:0` to the arm path and forwards `cmd:<channel><sign>` to `mqtt-router`; the router maps the channel to the device.
 
 ### Channel table
 
 | Input | Channel | Effect | Mapping owner |
 |---|---|---|---|
 | `*0` | arm | `werkstatt/alarm/cmnd` `ARM_AWAY` through the existing `Core.arm` path | `shop-alarm` |
-| `1-` | lights off | `werkstatt/licht/hinten/cmnd` `off` | `mqtt-router` |
-| `1+` | lights on | `werkstatt/licht/hinten/cmnd` `on` | `mqtt-router` |
 | `2+` | radio on | `werkstatt/radio/cmnd` `on`; the SwitchBot only toggles | `mqtt-router` |
 | `2-` | radio off | `werkstatt/radio/cmnd` `off`; the SwitchBot only toggles | `mqtt-router` |
 | `3+` | power on | `werkstatt/strom/cmnd` `on` | `mqtt-router` |
@@ -64,10 +62,6 @@ The reader knows only the input grammar. It does not know that `cmd:0` means arm
 
 ```yaml
 werkstatt/keypad/channel:
-  "1-":
-    - werkstatt/licht/hinten/cmnd: { message: "off" }
-  "1+":
-    - werkstatt/licht/hinten/cmnd: { message: "on" }
   "2+":
     - werkstatt/radio/cmnd: { message: "on" }
   "2-":
@@ -78,7 +72,15 @@ werkstatt/keypad/channel:
     - werkstatt/strom/cmnd: { message: "off" }
 ```
 
-The existing routes then translate the logical topics to the physical light servo, SwitchBot and gosund strip. The existing `werkstatt/licht/hinten/cmnd` and `werkstatt/strom/cmnd` routes already cover `on`/`off`; `werkstatt/radio/cmnd` currently has only `on`. The SwitchBot has no separate off, so add `off` as a second alias for the same toggle, or map both keypad payloads to the existing `on` route. Both `2+` and `2-` therefore toggle the radio; the label's an/aus is an intent, and a second press reaches the desired state. The user accepts this. Quote the `1-`/`1+` keys and the `on`/`off` messages, as the router README warns about YAML booleans.
+The existing routes then translate the logical topics to the SwitchBot and gosund strip. `werkstatt/strom/cmnd` already covers `on`/`off`; `werkstatt/radio/cmnd` currently has only `on`. The SwitchBot has no separate off, so add `off` as a second alias for the same toggle, or map both keypad payloads to the existing `on` route. Both `2+` and `2-` therefore toggle the radio; the label's an/aus is an intent, and a second press reaches the desired state. The user accepts this. Quote the `2+`/`2-` keys and the `on`/`off` messages, as the router README warns about YAML booleans.
+
+### Update 2026-12-12: channel `1` removed
+
+The workshop lights are powered by the gosund strip, not by the light servo: `werkstatt/strom/cmnd` is the switch that actually turns them on. The servo behind `werkstatt/licht/hinten/cmnd` has been offline since 2026-12-05 and is not expected back, so channel `1` had no actuator of its own. In practice `1+` was accepted and routed into nothing, while `1-` reached the dead servo and cut power only later and indirectly, through the existing `werkstatt/licht/hinten/state off` → `werkstatt/strom/cmnd off` route and Home Assistant's state handling.
+
+Channel `1` is therefore removed from the router table and from the `shop-alarm` allowlist. `2` stays radio and `3` stays power; the numbering is kept so the printed label and the tests only lose two lines. `1<sign>` now returns `invalid`. `1` stays reserved: if a light actuator comes back, `1+`/`1-` return without disturbing radio or power.
+
+Arm and disarm are unaffected: `shop-alarm` publishes the light and power topics itself on those transitions, so `*0` still cuts power. The cost is that the alarm's triggered flash (`werkstatt/licht/hinten/cmnd` on/off) is invisible while no light actuator exists; whether it should flash something else is a separate decision.
 
 ### Keypad label
 
@@ -88,14 +90,12 @@ The label text:
 
 - `PIN` `Enter` → Alarm entschärfen
 - `*0` `Enter` → Alarm scharfstellen
-- `1+` `Enter` → Licht an
-- `1-` `Enter` → Licht aus
 - `2+` `Enter` → Radio an
 - `2-` `Enter` → Radio aus
 - `3+` `Enter` → Strom an
 - `3-` `Enter` → Strom aus
 
-Footer: `1–3 und *0 nur bei entschärftem Alarm.` and `Radio: 2+/2- = Umschalten.` The second line makes the toggle explicit; the an/aus rows remain the intent.
+Footer: `2–3 und *0 nur bei entschärftem Alarm.` and `Radio: 2+/2- = Umschalten.` The second line makes the toggle explicit; the an/aus rows remain the intent.
 
 The Typst source is `label.typ` in the `mqtt-keypad` repository. Render it to PDF and print at 100% scale, without "fit to page". Fix it to the back of the keypad without covering the battery compartment or any pairing button, and check the orientation before gluing.
 
@@ -139,7 +139,7 @@ The reader subscribes to `keypad/result` for the LED. Add a `blocked` pattern (f
 
 ### `shop-alarm` changes
 
-- `internal/config`: keep `KEYPAD_PIN` as the disarm PIN; no new secret is required. Add a non-secret channel allowlist (initially `1,2,3`) so an unknown channel returns `invalid` instead of being forwarded to the router's dead-letter topic.
+- `internal/config`: keep `KEYPAD_PIN` as the disarm PIN; no new secret is required. Add a non-secret channel allowlist (`2,3`) so an unknown channel returns `invalid` instead of being forwarded to the router's dead-letter topic.
 - `internal/alarm/keypad.go`: dispatch the command actions before the `disarm` path:
   - `cmd:0` calls the arm path and returns `ok`, `blocked` or `ignored`.
   - `cmd:<channel><sign>` validates the sign and the channel allowlist, gates on `state == disarmed`, publishes the raw `<channel><sign>` to `werkstatt/keypad/channel`, and returns `ok`; an unknown channel or malformed command returns `invalid`.
@@ -155,14 +155,14 @@ The reader subscribes to `keypad/result` for the LED. Add a `blocked` pattern (f
 
 - Add `KEY_KPASTERISK` (55), `KEY_KPPLUS` (78) and `KEY_KPMINUS` (74) to the keymap, alongside the existing digits, Enter, Backspace and Esc/Delete.
 - Add the command grammar: `*` + `0` for arm; digits + `+`/`-` for a channel; Enter submits; first sign wins; `*` only when the buffer is empty.
-- Publish the completed command as `{"pin":"","device":"…","action":"cmd:0"}` or `{"pin":"","device":"…","action":"cmd:1-"}`; keep QoS 1, not retained, one publish per attempt.
+- Publish the completed command as `{"pin":"","device":"…","action":"cmd:0"}` or `{"pin":"","device":"…","action":"cmd:3-"}`; keep QoS 1, not retained, one publish per attempt.
 - Add the `blocked` LED pattern and the optional `ignored` blink.
 - Keep `KEYPAD_ACTION` as the default for plain PIN attempts (`disarm`); the command mode does not need an action table.
 - Tests: key mapping, `*0`, channel sign handling, first-sign-wins, empty Enter, Backspace/Esc behavior, and the unchanged plain-PIN disarm path.
 
 ### Infrastructure and Home Assistant
 
-- `playbooks/services/files/mqtt-router.yml`: add the `werkstatt/keypad/channel` route shown above. Add `off` to the existing `werkstatt/radio/cmnd` route as an alias for the SwitchBot's toggle; the device has no separate off, so both `2+` and `2-` toggle. The existing light and power routes cover `1-`/`1+` and `3+`/`3-`.
+- `playbooks/services/files/mqtt-router.yml`: add the `werkstatt/keypad/channel` route shown above. Add `off` to the existing `werkstatt/radio/cmnd` route as an alias for the SwitchBot's toggle; the device has no separate off, so both `2+` and `2-` toggle. The existing power route covers `3+`/`3-`.
 - The router is on `opus`, as is `shop-alarm`; the new `keypad/channel` hop is local and does not cross the shop bridge. The existing actor routes already cross the bridge or reach the shop devices; the new hop does not add a bridge topic.
 - No new vault secret. `roles/shop-alarm` continues to pass `KEYPAD_PIN`; add the non-secret channel allowlist only if it is made configurable. `roles/mqtt-keypad` needs no new secret.
 - The HA package's keypad notifications are disarm-oriented; a channel command does not produce `denied` or `locked`. If the denied/locked messages include `details.action`, they will normally show `disarm`; the keypad-arm routine push (`transition` to `arming` with `source=keypad`) is still recommended so an unexpected arm is visible. The `arming_door_open` and `Arming refused` pushes cover the arm failure cases.
@@ -200,12 +200,12 @@ The reader still sees the entered disarm PIN; that is inherent to a keypad on th
 
 - A new `keypad/channel` topic and an extra local hop are added. The router is now on the path for channel commands; if it is down, the command is lost even though the keypad result says `ok`.
 - `ok` means "accepted and forwarded", not "the light is on" or "the radio is off". The router log and the dead-letter topic are the physical confirmation.
-- The alarm audit names `cmd:1-`, not `lights_off`. A human reading the alarm audit must know the channel table; the router log has the physical label.
+- The alarm audit names `cmd:3-`, not `power_off`. A human reading the alarm audit must know the channel table; the router log has the physical label.
 - The channel allowlist in `shop-alarm` and the route table in `mqtt-router` must stay in sync. A divergence shows up as an `invalid` result or a dead letter, not as a broken state machine.
 - A new `blocked` result, the command grammar and the reader's `*`/`+`/`-` handling add code and test surface to both repos.
 - `shop-alarm` must distinguish an arm outcome for the keypad; `arm()` currently has no source or return value, so the state machine needs a small refactor.
 - The keypad remains a shared secret for disarm, with no per-user identity. The command mode has no identity at all; that is the point, but it also means the audit can only say which device and command, not who.
-- A PIN typo with `+`/`-` while armed is treated as an ignored channel command, not a failed PIN attempt: it produces no `denied` result and no failure count. That is safe, because the command cannot act while armed, but it is a UX ambiguity. The recommended `ignored` LED blink and `Esc` clear it; the `*1-` form in §5 removes the ambiguity at the cost of one keypress.
+- A PIN typo with `+`/`-` while armed is treated as an ignored channel command, not a failed PIN attempt: it produces no `denied` result and no failure count. That is safe, because the command cannot act while armed, but it is a UX ambiguity. The recommended `ignored` LED blink and `Esc` clear it; the `*3-` form in §5 removes the ambiguity at the cost of one keypress.
 - The printed label is another copy of the command table. It must be updated when the channel table, the router routes or the shop-alarm allowlist change.
 
 ### Risks
@@ -214,7 +214,7 @@ The reader still sees the entered disarm PIN; that is inherent to a keypad on th
 - An unauthenticated arm turns the camera on while the shop is disarmed. That is the intended armed profile, not a privacy regression, but it is an effect of the no-PIN command.
 - The `blocked` result depends on `arm()` reporting why it refused; if the outcome mapping is wrong, the LED and audit diverge from the actual state.
 - A stale keypad lockout from an earlier armed episode could block the emergency disarm after a no-PIN arm; the lockout reset on `disarmed` is required, not optional.
-- `3-` cuts power to whatever is on the gosund strip. The arm sequence already does this, so the shop Pi is presumably not on that strip, but verify the load before offering `3-` as a manual command. The same applies to `1-` if the existing `werkstatt/licht/hinten/state off` route also cuts power.
+- `3-` cuts power to whatever is on the gosund strip, including the workshop lights. The arm sequence already does this, so the shop Pi is presumably not on that strip, but verify the load before using `3-` as a manual command.
 - The SwitchBot has no separate off; it toggles. Both `2+` and `2-` send the toggle, so a command can leave the radio in the opposite state. The user accepts this: pressing again reaches the desired state. Do not document `2-` as a guaranteed off.
 - The router is on the critical path for channel commands. Its availability should be watched like the other opus services; a dead router means the keypad's channel commands are accepted but not acted on.
 - The channel allowlist and the router route table can diverge. The dead-letter topic is the diagnostic; keep both in the same documentation.
@@ -229,8 +229,8 @@ The reader still sees the entered disarm PIN; that is inherent to a keypad on th
 | `mqtt-router` subscribes directly to `keypad/input` | The router would act on commands while the alarm is armed, bypassing the state gate, the audit event and the keypad result. The router is not alarm-aware by design. |
 | `mqtt-router` subscribes to `alarm/state` and gates the channel commands itself | Makes the generic router alarm-aware, adds a second policy owner and still cannot produce the alarm audit or the keypad result. The gate belongs in `shop-alarm`. |
 | Route `*0` through the router to `alarm/cmnd` | Bypasses the keypad policy and loses the `blocked` result, the `source=keypad` transition and the keypad audit event. The arm verb stays in `shop-alarm`. |
-| `*1-`, `*1+`, `*2+`, … for every command | A uniform `*` prefix removes the PIN-typo ambiguity and makes the grammar consistent. It costs one keypress per channel command. The chosen table uses the `+`/`-` marker without `*` for the shorter entry; the `*` form remains the unambiguous alternative if the UX matters more than the keypress. |
-| Semantic action names in the router (`lights_off`) instead of channel codes (`1-`) | The channel codes are compact and map directly to the keypad labels; the router table translates them. Semantic names would add a second vocabulary without removing the router table. |
+| `*2+`, `*3-`, … for every command | A uniform `*` prefix removes the PIN-typo ambiguity and makes the grammar consistent. It costs one keypress per channel command. The chosen table uses the `+`/`-` marker without `*` for the shorter entry; the `*` form remains the unambiguous alternative if the UX matters more than the keypress. |
+| Semantic action names in the router (`power_off`) instead of channel codes (`3-`) | The channel codes are compact and map directly to the keypad labels; the router table translates them. Semantic names would add a second vocabulary without removing the router table. |
 | Let the reader map digits to actions | Puts policy on the untrusted Pi and forecloses changing the channel table without a reader redeploy. The reader should encode the input, not decide the action. |
 | Put `ACK`/`REARM` in the no-PIN table | They affect an active alarm. Keep them PIN-protected via HA/Siri, or design a separate PIN-protected command mode later. |
 | A general macro pad with arbitrary topic/payload per digit | Turns the keypad into a second router with no state gate or audit. Use the named channel routes. |

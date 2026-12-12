@@ -18,10 +18,6 @@ werkstatt/lightservo/state: # Translate the physical servo status into logical l
 # Keypad channel commands from shop-alarm (ADR 0006). shop-alarm publishes this
 # only while the alarm is disarmed; mqtt-router only maps the channel here.
 werkstatt/keypad/channel:
-  "1-":
-    - werkstatt/licht/hinten/cmnd: { message: "off" }
-  "1+":
-    - werkstatt/licht/hinten/cmnd: { message: "on" }
   "2+":
     - werkstatt/radio/cmnd: { message: "on" }
   "2-":

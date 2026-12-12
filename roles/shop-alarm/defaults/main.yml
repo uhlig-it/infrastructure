@@ -24,9 +24,10 @@ alarm_core_keypad_offline_grace: 60s
 
 # Keypad channel commands (ADR 0006). The allowlist is non-secret; mqtt-router
 # owns the channel-to-device mapping. Keep this in step with the keypad label
-# and playbooks/services/files/mqtt-router.yml.
+# and playbooks/services/files/mqtt-router.yml. Channel 1 is reserved: the
+# lights hang on the gosund strip, so power (3) is their switch.
 alarm_core_keypad_channel_topic: werkstatt/keypad/channel
-alarm_core_keypad_channels: "1,2,3"
+alarm_core_keypad_channels: "2,3"
 
 # Frigate runs unauthenticated on opus (kunakam role renders no auth section).
 alarm_core_frigate_api_url: "http://localhost:5000"
