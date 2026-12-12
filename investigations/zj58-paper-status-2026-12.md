@@ -33,13 +33,13 @@ No. The firmware implements neither the USB printer-class status request nor ESC
 
 ## Operational impact
 
-- A paper-out during a job is expected to leave the backend's `cat` blocked on the bulk OUT once the printer's buffer fills, so the job never completes; only `cancel` clears it. This was not observed end-to-end; it is inferred from the write path.
-- CUPS and AirPrint receive no `printer-state-reasons`; the queue cannot report `media-empty`.
+- A paper-out during a job leaves the backend's `cat` blocked on the bulk OUT once the printer's buffer fills. The backend now bounds the write at 300 s, then stops the queue with `offline-report`; `cancel` is no longer the only way out.
+- CUPS and AirPrint receive no paper `printer-state-reasons`; the queue cannot report `media-empty`. It can report that the printer is off the USB bus.
 - The printer's own self-test still prints, so the printer is otherwise healthy.
 
 ## Options
 
-- **Backend watchdog:** time out a job that stops making progress, emit `STATE: +media-empty-warning`, and exit `6` (`CUPS_BACKEND_RETRY`) or `3` (`CUPS_BACKEND_HOLD`). Heuristic and late, but it avoids an unbounded hang.
+- **Backend watchdog:** time out a job that stops making progress, emit `STATE: +media-empty-warning`, and exit `6` (`CUPS_BACKEND_RETRY`) or `3` (`CUPS_BACKEND_HOLD`). Heuristic and late, but it avoids an unbounded hang. **Implemented as a 300 s write deadline that stops the queue with `offline-report`** (no claim about paper, which the host cannot verify).
 - **GPIO sensor:** add a microswitch or IR reflective sensor on the roll/paper path and expose it via MQTT/Home Assistant and/or a backend pre-flight check. This is the only way to get true paper state.
 - **Different printer:** choose a printer that implements ESC/POS status or IPP state if status is a requirement.
 - **Accept it:** keep the queue and rely on bounded test and cancel tooling.
@@ -48,5 +48,6 @@ No. The firmware implements neither the USB printer-class status request nor ESC
 
 - Driver and queue: `roles/zj58`.
 - Printing-failure investigation (power supply): [`zj58-printing-2026-12.md`](zj58-printing-2026-12.md).
+- USB port wedge and queue-state investigation: [`zj58-usb-wedge-2026-12.md`](zj58-usb-wedge-2026-12.md).
 - Nuvoton reference firmware: [`OpenNuvoton/M031BSP` `USBD_Micro_Printer`](https://github.com/OpenNuvoton/M031BSP/tree/master/SampleCode/StdDriver/USBD_Micro_Printer).
 - Reverse-engineering notes listing the same VID:PID: [`devilAPI/reverse-engineer-thermal-printer`](https://github.com/devilAPI/reverse-engineer-thermal-printer).

@@ -53,6 +53,25 @@ zj58_packages:
 
 zj58_queue_name: Thermoking
 
+# Watchdog that keeps the queue's state truthful and recovers the USB port.
+#
+# It stops the queue with printer-state-reason "offline-report" while the
+# printer is absent, enables it again when the printer returns, and reboots
+# the Pi once if the printer was present earlier in the boot, then vanished
+# for zj58_watchdog_reboot_after seconds while jobs waited. Set
+# zj58_watchdog_reboot_after to 0 to disable the automatic reboot (the queue
+# still reports offline and is re-enabled when the printer returns). The
+# cooldown keeps a flapping printer from rebooting more than once per window.
+#
+# The metrics file is consumed by node_exporter's textfile collector when that
+# role is deployed to this host (thermoking is in the nodeexporters group).
+zj58_watchdog_queue: "{{ zj58_queue_name }}"
+zj58_watchdog_device: "{{ zj58_usblp_device }}"
+zj58_watchdog_usb_id: "0416:aabb"
+zj58_watchdog_reboot_after: 300
+zj58_watchdog_reboot_cooldown: 900
+zj58_watchdog_textfile_dir: /var/lib/node_exporter
+
 # Device URI used by the queue. The custom backend writes to the usblp
 # character device; override to usb://... to experiment with libusb.
 zj58_device_uri: "zj58:{{ zj58_usblp_device }}"

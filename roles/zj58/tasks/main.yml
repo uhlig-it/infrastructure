@@ -419,6 +419,55 @@
   changed_when: false
   tags: [cups, queue, airprint]
 
+- name: Printer watchdog script is installed
+  ansible.builtin.copy:
+    src: zj58-watchdog.sh
+    dest: /usr/local/sbin/zj58-watchdog.sh
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [install, cups, zj58, watchdog]
+
+- name: Printer watchdog units are installed
+  ansible.builtin.template:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item | replace('.j2', '') }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - zj58-watchdog.service.j2
+    - zj58-watchdog.timer.j2
+  register: zj58_watchdog_units
+  tags: [cups, systemd, watchdog, zj58]
+
+- name: Printer watchdog metrics directory exists
+  # The watchdog writes zj58.prom here only when the directory exists. The
+  # node_exporter role owns the directory in the fleet; creating it here means
+  # the metric is already present when that role is deployed.
+  ansible.builtin.file:
+    path: "{{ zj58_watchdog_textfile_dir }}"
+    state: directory
+    mode: "0755"
+  tags: [cups, watchdog, zj58]
+
+- name: Printer watchdog timer is enabled and started
+  ansible.builtin.systemd_service:
+    name: zj58-watchdog.timer
+    enabled: true
+    daemon_reload: "{{ zj58_watchdog_units is changed }}"
+    state: started
+  tags: [cups, service, systemd, watchdog, zj58]
+
+- name: Printer state is reconciled now
+  # Do not wait a minute for the first timer run, and do not report a change:
+  # this only makes the queue agree with the device that is attached now.
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/zj58-watchdog.sh
+  changed_when: false
+  when: not ansible_check_mode
+  tags: [cups, watchdog, zj58]
+
 - name: Test page is present
   ansible.builtin.copy:
     content: "{{ zj58_test_text }}"
