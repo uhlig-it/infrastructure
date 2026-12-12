@@ -65,7 +65,10 @@ check-run contexts in the heartbeat and return to fine-grained PATs (see
 2. Generate new token (classic).
 3. Name: `github-heartbeat` (or `github-heartbeat-classic`).
 4. Expiration: 90 days. Put a calendar reminder on the same day.
-5. Scopes: `repo` and `security_events`. Nothing else.
+5. Scopes: `repo`. It includes `security_events` (shown nested under `repo` in
+   the UI), which covers the Dependabot alert reads. Ticking `security_events`
+   separately is redundant; `security_events` alone would not grant the
+   private-repository and check-run access the heartbeat needs.
 6. If SSO is enforced for `uhlig-it`: on the token page, choose
    Configure SSO, then Authorize for `uhlig-it`.
 7. Never paste the token into chat, tickets, commit messages, or shell
@@ -185,7 +188,8 @@ change. Past notifications in Notification Center are historical.
   If this fails: token typo/expired, SSO not authorized, or the account lacks
   access to the private org repositories.
 - **`Bad credentials`:** token expired or copied wrong; recreate it.
-- **Dependabot alert read fails:** the token is missing `security_events`.
+- **Dependabot alert read fails:** the token is missing `repo` (which includes
+  `security_events`).
 - **MQTT publish errors:** check the `github-heartbeat` broker user and
   password; if `mosquitto_users` changed, rerun `playbooks/machines/opus.yml`.
 - **Container did not pick up the token:** `docker ps --filter
