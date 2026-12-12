@@ -50,6 +50,8 @@ checks below are still outstanding.
 
 ### 1. Confirm the vault keys (never print values)
 
+The snippet below needs PyYAML. If the system `python3` lacks it (`ModuleNotFoundError: No module named 'yaml'`), use the interpreter Ansible ships with, e.g. `/opt/homebrew/opt/ansible/libexec/bin/python` on macOS or `$(command -v ansible-inventory)`'s runtime.
+
 ```shell
 export ANSIBLE_VAULT_PASSWORD_FILE=~/.ansible-vault-password
 cd /path/to/infrastructure
@@ -99,9 +101,13 @@ ssh opus 'docker exec github-heartbeat sh -c "/usr/local/bin/github-heartbeat --
 
 ssh opus 'docker logs --since 1h github-heartbeat'
 
-ssh opus 'docker exec github-heartbeat sh -c "GH_TOKEN=$(cat /run/secrets/github-token-uhlig-it) gh api user --jq .login"'
+# Double-quote the ssh argument and escape $ so the substitution runs *inside*
+# the container; with single quotes around the whole ssh argument the remote
+# shell on opus expands $(cat ...) on the host, where /run/secrets does not
+# exist, and gh gets an empty GH_TOKEN.
+ssh opus "docker exec github-heartbeat sh -c 'GH_TOKEN=\$(cat /run/secrets/github-token-uhlig-it) gh api user --jq .login'"
 
-ssh opus 'docker exec github-heartbeat sh -c "GH_TOKEN=$(cat /run/secrets/github-token-uhlig-it) gh api repos/uhlig-it/mqtt-router --jq .full_name"'
+ssh opus "docker exec github-heartbeat sh -c 'GH_TOKEN=\$(cat /run/secrets/github-token-uhlig-it) gh api repos/uhlig-it/mqtt-router --jq .full_name'"
 ```
 
 Expected:

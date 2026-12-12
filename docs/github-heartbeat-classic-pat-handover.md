@@ -176,13 +176,15 @@ change. Past notifications in Notification Center are historical.
   the token):
 
   ```shell
-  ssh opus 'docker exec github-heartbeat sh -c "GH_TOKEN=$(cat /run/secrets/github-token-uhlig-it) gh api user --jq .login"'
+  # Double-quote the ssh argument and escape $ so the substitution runs inside
+  # the container, not on the opus host where /run/secrets does not exist.
+  ssh opus "docker exec github-heartbeat sh -c 'GH_TOKEN=\$(cat /run/secrets/github-token-uhlig-it) gh api user --jq .login'"
   ```
 
   It should print `suhlig`. Then check repository access:
 
   ```shell
-  ssh opus 'docker exec github-heartbeat sh -c "GH_TOKEN=$(cat /run/secrets/github-token-uhlig-it) gh api repos/uhlig-it/mqtt-router --jq .full_name"'
+  ssh opus "docker exec github-heartbeat sh -c 'GH_TOKEN=\$(cat /run/secrets/github-token-uhlig-it) gh api repos/uhlig-it/mqtt-router --jq .full_name'"
   ```
 
   If this fails: token typo/expired, SSO not authorized, or the account lacks
