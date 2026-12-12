@@ -2,7 +2,8 @@
 # Source: github.com/uhlig-it/mqtt-blink1
 # Fetches the released binary; bump mqtt_blink1_version with the next `v*` tag.
 - name: Deploy mqtt-blink1
-  # The Blink1 lives on 'shop' (armv7); it is currently away for the macOS work.
+  # The Blink1 lives on 'shop' (armv7), USB-attached to the Pi; it is powered
+  # by the Pi, not by the gosund strip, so it also works while the alarm is armed.
   hosts: shop
   become: true
   gather_facts: true
