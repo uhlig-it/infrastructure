@@ -194,3 +194,4 @@ sudo systemctl restart cups                    # only if cupsd itself is wedged
 - Role and design notes: [`roles/zj58/README.md`](../roles/zj58/README.md).
 - USB wedge and queue-state investigation: [`investigations/zj58-usb-wedge-2026-12.md`](../investigations/zj58-usb-wedge-2026-12.md).
 - Paper-status investigation: [`investigations/zj58-paper-status-2026-12.md`](../investigations/zj58-paper-status-2026-12.md).
+- Sharing the printer's 12 V supply with the Pi: [`investigations/zj58-single-psu-2026-12.md`](../investigations/zj58-single-psu-2026-12.md).

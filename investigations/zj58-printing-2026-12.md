@@ -138,3 +138,4 @@ The full-speed solid-black control passed once (46 KB written in 2 s, exit 0) an
 - Replacing the C filter with our own implementation was considered and rejected on 2026-12-11; the reasoning is recorded in [`docs/zj58-driver-rust-rejected.md`](../docs/zj58-driver-rust-rejected.md).
 - The printer exposes no paper status to the host: [`zj58-paper-status-2026-12.md`](zj58-paper-status-2026-12.md).
 - The USB port wedge and the misleading idle queue, and the watchdog that now reports and recovers them: [`zj58-usb-wedge-2026-12.md`](zj58-usb-wedge-2026-12.md).
+- Sharing the printer's 12 V supply with the Pi, including the power budget, wiring and test plan: [`zj58-single-psu-2026-12.md`](zj58-single-psu-2026-12.md).

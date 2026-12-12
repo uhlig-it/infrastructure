@@ -30,6 +30,10 @@ The location is copied into the Mac's local queue when the printer is added. Cha
 
 The printer draws about 750 mA at 12 V with higher peaks while the head fires. A 300 mA supply is not adequate: it makes jobs stall a few millimetres in, produces `-EPROTO` errors on the USB bus, disconnects the printer, and can wedge the Pi's USB port. Use a supply rated at 3 A or more (3.75 A is in use).
 
+### Running the Pi from the same supply
+
+The Pi Zero 2 W can share the printer's 12 V brick through a 12 V→5 V buck. The current budget is not the constraint: the Pi adds under 0.3 A at 12 V, against roughly 1 A of headroom on the 3.75 A brick. Tap the raw 12 V at the DC input before the printer's switch if it has one, fuse the branch at 1 A, set the buck to 5.15 V under load, and add the input and output bulk capacitors. Feed the Pi through its `PWR IN` micro-USB port, not the GPIO 5 V pins. The risks are the printer's switching transients and a buck that fails short onto the 5 V rail, both cheap to mitigate; the shared brick is a single point of failure that the watchdog already tolerates for an absent printer. Full budget, wiring, mounting notes and test plan: [`investigations/zj58-single-psu-2026-12.md`](../../investigations/zj58-single-psu-2026-12.md).
+
 ## Paper status
 
 The printer does not report paper or lid state to the host. The USB printer-class `GET_PORT_STATUS` request stalls, the IEEE-1284 ID is empty, and every ESC/POS status command (`DLE EOT`, `GS r`, `ESC v`, `GS I`, ASB) is silent in both the normal and out-of-paper/lid-open states. Do not add a status query to the backend or expect `media-empty` from CUPS; a job that runs out of paper will block until cancelled. Evidence and options: [`investigations/zj58-paper-status-2026-12.md`](../../investigations/zj58-paper-status-2026-12.md).
