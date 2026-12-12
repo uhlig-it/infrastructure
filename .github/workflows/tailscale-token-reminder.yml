@@ -28,7 +28,7 @@ jobs:
 
       - name: Remind in an issue when rotation is due
         if: steps.age.outputs.state == 'due' || steps.age.outputs.state == 'expired'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           STATE: ${{ steps.age.outputs.state }}
           AGE: ${{ steps.age.outputs.age }}
@@ -64,7 +64,7 @@ jobs:
 
       - name: Close the reminder when the token is fresh
         if: steps.age.outputs.state == 'ok'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const owner = context.repo.owner;
