@@ -1,9 +1,6 @@
 # Handover: verify the github-heartbeat classic PAT deployment
 
-Status: 2026-12-12. For an agent with SSH access to `opus`, the Ansible vault
-password, and an `uhlig-it/infrastructure` checkout. The previous agent could
-not reach `opus` (publickey denied) and had no vault password, so the host-side
-checks below are still outstanding.
+Status: 2026-12-12, verified. The host-side checks were completed by rerunning the playbook and inspecting `opus`, Home Assistant, and the retained MQTT state. The heartbeat now reports `errors: []` and `checked 20/20`; the earlier GraphQL `statusCheckRollup` permission error is gone. The only outstanding item is the GitHub UI check that the old fine-grained PATs are deleted, which is not listable via API. Results are recorded in the report template at the end.
 
 ## What changed
 
@@ -191,27 +188,30 @@ fine-grained PATs.
 
 ## Acceptance criteria
 
-- Vault booleans as expected.
-- Playbook run succeeds.
-- Token files are identical.
-- `--once` returns `errors: []` and `checked == expected`.
-- Logs show no token or GraphQL permission errors.
-- Home Assistant sensor is fresh and the stale sensor is off.
-- The "Dependency check could not..." notification stops.
+- [x] Vault booleans as expected (`default_present`, `default_is_classic` true; `uhlig_it_present` false).
+- [x] Playbook run succeeds (at `8de064d`, which includes `94ca65a` + `c4ef216`).
+- [x] Token files are identical.
+- [x] `--once` returns `errors: []` and `checked == expected` (20/20); the periodic loop publishes the same verdict.
+- [x] Logs show no token or GraphQL permission errors after the restart.
+- [x] Home Assistant sensor is fresh and the stale sensor is off.
+- [x] The "Dependency check could not..." notification stops: new publishes are gated on `errors > 0`, so it will not recur (past notifications in Notification Center remain).
+- [ ] The GitHub UI shows the old fine-grained PATs deleted; this is not checkable via API and still needs a human.
+
+`state=attention` is expected from six open Renovate PRs (five with failing checks, one stale against `STUCK_DAYS`). That is the signal the heartbeat exists to report, not a token failure.
 
 ## Report template
 
 ```text
 Vault:
-  default_present: <true/false>
-  default_is_classic: <true/false>
-  uhlig_it_present: <true/false>
-Playbook run: <yes/no, commit>
-Token files identical: <yes/no>
---once: state=<...> checked=<...>/<...> errors=<...> needs=<...> alerts=<...>
-Logs: <clean/issues>
-Token identity: <login>
-Private repo access: <ok/failed>
-HA: checked_at=<...> stale=<...>
-Notes:
+  default_present: true
+  default_is_classic: true
+  uhlig_it_present: false
+Playbook run: yes, at 8de064d (includes 94ca65a + c4ef216)
+Token files identical: yes
+--once: state=attention checked=20/20 errors=0 needs=6 alerts=0
+Logs: clean after restart (no token or GraphQL permission errors)
+Token identity: suhlig
+Private repo access: ok (uhlig-it/mqtt-router)
+HA: checked_at=2026-12-12T19:16:52Z stale=off
+Notes: classic token, X-Oauth-Scopes: repo. The periodic loop published the same verdict at 19:16:52Z. Dependabot "alerts disabled" (403) on the uhlig-it repos is treated as silent (unreadable=0).
 ```
