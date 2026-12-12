@@ -94,10 +94,10 @@ ssh shop 'journalctl -u mqtt-keypad -n 20 --no-pager'
   stroke: 0.4pt + luma(180),
   align: (center, left, left),
   table.header([*Done*], [*Check*], [*Expected*]),
-  [#cb()], [shop-alarm version], [`v0.4.0`],
+  [#cb()], [shop-alarm version], [`v0.4.1`],
   [#cb()], [keypad enabled], [`KEYPAD_ENABLED=true`],
   [#cb()], [channel topic], [`KEYPAD_CHANNEL_TOPIC=werkstatt/keypad/channel`],
-  [#cb()], [channel allowlist], [`KEYPAD_CHANNELS=1,2,3`],
+  [#cb()], [channel allowlist], [`KEYPAD_CHANNELS=2,3`],
   [#cb()], [router], [active; `keypad/channel` block present],
   [#cb()], [reader], [`v0.2.0`; `TOPIC_PREFIX=werkstatt`; keypad grabbed],
 )
@@ -140,16 +140,15 @@ With the alarm `disarmed`:
   stroke: 0.4pt + luma(180),
   align: (center, left, left, left),
   table.header([*Done*], [*Keys*], [*Expected result*], [*Expected actor / notes*]),
-  [#cb()], [`1-` `Enter`], [`ok|disarmed|cmd:1-`; `keypad/channel 1-`], [Light off. If the light-state route also cuts power, record it.],
-  [#cb()], [`1+` `Enter`], [`ok|disarmed|cmd:1+`], [Light on.],
   [#cb()], [`2+` `Enter`], [`ok|disarmed|cmd:2+`], [Radio toggles.],
   [#cb()], [`2-` `Enter`], [`ok|disarmed|cmd:2-`], [Radio toggles. Press again to reach the desired state.],
-  [#cb()], [`3+` `Enter`], [`ok|disarmed|cmd:3+`], [Power on. Verify the strip's load first.],
+  [#cb()], [`3+` `Enter`], [`ok|disarmed|cmd:3+`], [Power on, and with it the lights. Verify the strip's load first.],
   [#cb()], [`3-` `Enter`], [`ok|disarmed|cmd:3-`], [Power off. Verify nothing critical is on the strip.],
+  [#cb()], [`1+` `Enter`], [`invalid|disarmed|cmd:1+`], [Reserved channel; no `keypad/channel`, no router action.],
   [#cb()], [`9+` `Enter`], [`invalid|disarmed|cmd:9+`], [No `keypad/channel`, no router action.],
 )
 
-The radio is a toggle; the label says `Radio: 2+/2- = Umschalten.` The `1-` command may also cut power through the existing light-state route; decide whether that is intended.
+The radio is a toggle; the label says `Radio: 2+/2- = Umschalten.` Channel `1` is reserved because the workshop lights hang on the gosund strip, so power (`3`) is their switch; `1±` must be rejected.
 
 = Arm command tests
 
@@ -178,7 +177,7 @@ While `armed_away`:
   stroke: 0.4pt + luma(180),
   align: (center, left, left),
   table.header([*Done*], [*Test*], [*Expected*]),
-  [#cb()], [`1-` `Enter`], [`ignored|armed_away|cmd:1-`; no `keypad/channel`; no actor],
+  [#cb()], [`3-` `Enter`], [`ignored|armed_away|cmd:3-`; no `keypad/channel`; no actor],
   [#cb()], [`*0` `Enter`], [`ignored|armed_away|arm`; no change],
   [#cb()], [Wrong PIN], [`denied`; 3 quick LED pulses; HA critical push; failures increments],
   [#cb()], [Three wrong PINs], [`locked`; 6 quick LED pulses; HA routine locked push],
@@ -196,10 +195,10 @@ While `armed_away`:
   align: (center, left, left),
   table.header([*Done*], [*Test*], [*Expected*]),
   [#cb()], [`*1` `Enter`], [nothing],
-  [#cb()], [`1+2` `Enter`], [`cmd:1+`; first sign wins, extra digit ignored],
-  [#cb()], [`1+` `Backspace` `2` `Enter`], [`pin:"2"`, action `disarm`; Backspace reset the command],
-  [#cb()], [`1` `*` `2` `Enter`], [`pin:"12"`, action `disarm`; `*` ignored while a PIN is typed],
-  [#cb()], [`1+` `Esc`], [nothing],
+  [#cb()], [`2+3` `Enter`], [`cmd:2+`; first sign wins, extra digit ignored],
+  [#cb()], [`3+` `Backspace` `2` `Enter`], [`pin:"2"`, action `disarm`; Backspace reset the command],
+  [#cb()], [`2` `*` `3` `Enter`], [`pin:"23"`, action `disarm`; `*` ignored while a PIN is typed],
+  [#cb()], [`2+` `Esc`], [nothing],
   [#cb()], [Every label row], [matches the observed behavior],
   [#cb()], [Radio label], [`2+`/`2-` toggle; a second press corrects the state],
 )
