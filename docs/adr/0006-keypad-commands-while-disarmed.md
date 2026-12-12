@@ -80,7 +80,7 @@ The workshop lights are powered by the gosund strip, not by the light servo: `we
 
 Channel `1` is therefore removed from the router table and from the `shop-alarm` allowlist. `2` stays radio and `3` stays power; the numbering is kept so the printed label and the tests only lose two lines. `1<sign>` now returns `invalid`. `1` stays reserved: if a light actuator comes back, `1+`/`1-` return without disturbing radio or power.
 
-Arm and disarm are unaffected: `shop-alarm` publishes the light and power topics itself on those transitions, so `*0` still cuts power. The cost is that the alarm's triggered flash (`werkstatt/licht/hinten/cmnd` on/off) is invisible while no light actuator exists; whether it should flash something else is a separate decision.
+Arm and disarm are unaffected: `shop-alarm` publishes the light and power topics itself on those transitions, so `*0` still cuts power. The cost is that the alarm's triggered flash (`werkstatt/licht/hinten/cmnd` on/off) is invisible while no light actuator exists; ADR 0007 keeps the strobe on blink1 and leaves the strip off.
 
 ### Keypad label
 
