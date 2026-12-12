@@ -97,7 +97,7 @@ jobs:
             > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
       - name: Join the tailnet
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ secrets.ts_oauth_client_id }}
           oauth-secret: ${{ secrets.ts_oauth_secret }}
