@@ -129,7 +129,7 @@ The full-speed solid-black control passed once (46 KB written in 2 s, exit 0) an
 - cupsd must start after the network is online, otherwise it boots without a LAN listener (finding 8).
 - Every requirement in the role predates the supply diagnosis and was re-confirmed afterwards by an A/B that does not touch the device, so none of them is a PSU artefact.
 - Test printing goes through the queue, never to the device: a CUPS job can be cancelled, a raw write cannot (see the incident above).
-- The remaining known limitation is operational only: a printer power-cycle wedges the Pi's USB port until the Pi reboots.
+- The remaining known limitation is operational only: a printer power-cycle can wedge the Pi's USB port until the Pi reboots. The role now detects the missing printer, stops the queue with `offline-report`, and reboots the Pi automatically once the printer was present earlier in the boot and jobs are waiting; see [`zj58-usb-wedge-2026-12.md`](zj58-usb-wedge-2026-12.md).
 
 ## Related
 
@@ -137,3 +137,4 @@ The full-speed solid-black control passed once (46 KB written in 2 s, exit 0) an
 - The role that installs and configures all of this is `roles/zj58`.
 - Replacing the C filter with our own implementation was considered and rejected on 2026-12-11; the reasoning is recorded in [`docs/zj58-driver-rust-rejected.md`](../docs/zj58-driver-rust-rejected.md).
 - The printer exposes no paper status to the host: [`zj58-paper-status-2026-12.md`](zj58-paper-status-2026-12.md).
+- The USB port wedge and the misleading idle queue, and the watchdog that now reports and recovers them: [`zj58-usb-wedge-2026-12.md`](zj58-usb-wedge-2026-12.md).

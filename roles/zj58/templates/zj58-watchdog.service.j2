@@ -1,0 +1,14 @@
+[Unit]
+Description=Keep the Thermoking queue state truthful and recover a wedged USB port
+After=cups.service
+Wants=cups.service
+
+[Service]
+Type=oneshot
+Environment=ZJ58_QUEUE={{ zj58_watchdog_queue }}
+Environment=ZJ58_DEVICE={{ zj58_watchdog_device }}
+Environment=ZJ58_USB_ID={{ zj58_watchdog_usb_id }}
+Environment=ZJ58_REBOOT_AFTER={{ zj58_watchdog_reboot_after }}
+Environment=ZJ58_REBOOT_COOLDOWN={{ zj58_watchdog_reboot_cooldown }}
+Environment=ZJ58_TEXTFILE_DIR={{ zj58_watchdog_textfile_dir }}
+ExecStart=/usr/local/sbin/zj58-watchdog.sh

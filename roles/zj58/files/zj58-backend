@@ -19,8 +19,42 @@
 # flow control we want. Earlier versions of this backend chunked and paced
 # the writes, but the stalls that motivated that were the printer's power
 # supply sagging under load, not the transfer.
+#
+# State reporting is deliberate. cupsd derives printer-state from the
+# scheduler and what the backend tells it, not from the device: a backend
+# that merely exits 1 leaves the queue enabled and "idle", so AirPrint and
+# macOS show a printer that is not on the USB bus as available. When the
+# device is missing this backend reports "offline-report" and exits
+# CUPS_BACKEND_STOP (4), which stops the queue. zj58-watchdog.sh re-enables
+# it when the printer returns.
 
-set -eu
+set -u
+
+# CUPS_BACKEND_STOP from backend(7). The scheduler stops the queue, so a
+# client sees "stopped/offline" instead of a green, idle printer.
+CUPS_BACKEND_STOP=4
+
+# The ZJ-58's USB identity. It is used as a second check because a stale
+# device node can outlive the device in unusual error paths.
+USB_ID=0416:aabb
+
+# A write that stops making progress would otherwise hang forever (paper out
+# and a wedged USB link both look like this from the host). The printer has no
+# status channel, so this deadline is the only bound available. A normal page
+# takes seconds; 300 s is far beyond any legitimate job.
+JOB_TIMEOUT="${ZJ58_JOB_TIMEOUT:-300}"
+
+fail_offline() {
+    # CUPS logs backend stderr and acts on the exit code. The STATE: line is
+    # best-effort: CUPS 2.4 does not apply printer-state-reasons from a
+    # backend (the STATE channel is documented for filters), so
+    # zj58-watchdog.sh also sets the reason with cupsdisable. Keep the line
+    # for versions that do honour it.
+    echo "ERROR: zj58: $*" >&2
+    echo "STATE: +offline-report" >&2
+    echo "zj58: $*" >&2
+    exit "$CUPS_BACKEND_STOP"
+}
 
 # Discovery mode: `lpinfo -v` runs backends with no arguments and parses the
 # "direct <uri> ..." lines they print.
@@ -38,18 +72,45 @@ device="${device#zj58:}"
 case "$device" in
     /dev/?*) ;;
     *)
-        echo "zj58: DEVICE_URI='${DEVICE_URI-}' does not name a device" >&2
-        exit 1
+        fail_offline "DEVICE_URI='${DEVICE_URI-}' does not name a device"
         ;;
 esac
 
 if [ ! -c "$device" ]; then
-    echo "zj58: $device is not a character device" >&2
-    exit 1
+    fail_offline "$device is not a character device (printer unplugged or USB port wedged)"
 fi
+
+if command -v lsusb >/dev/null 2>&1; then
+    if ! lsusb -d "$USB_ID" 2>/dev/null | grep -q .; then
+        fail_offline "USB device $USB_ID is not on the bus (printer unplugged or USB port wedged)"
+    fi
+fi
+
+# Run cat with a deadline when coreutils' timeout is available.
+write_payload() {
+    if [ -x /usr/bin/timeout ]; then
+        /usr/bin/timeout -k 5 "$JOB_TIMEOUT" cat "$@"
+    else
+        cat "$@"
+    fi
+}
 
 if [ -n "${6-}" ]; then
-    exec cat "$6" > "$device"
+    write_payload "$6" > "$device"
+else
+    write_payload > "$device"
 fi
+rc=$?
 
-exec cat > "$device"
+case "$rc" in
+    0)
+        echo "STATE: -offline-report" >&2
+        exit 0
+        ;;
+    124|137)
+        fail_offline "job exceeded ${JOB_TIMEOUT}s; printer may be out of paper or the USB link is wedged"
+        ;;
+    *)
+        fail_offline "writing to $device failed (cat exit $rc)"
+        ;;
+esac
