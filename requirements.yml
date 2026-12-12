@@ -45,7 +45,7 @@ roles:
   - src: geerlingguy.docker
   - src: gantsign.golang
   - src: ANXS.postgresql
-    version: v1.17.0
+    version: v1.18.0
   # Fork of troykinsella.concourse with the removed `include` action fixed.
   # Not published to Galaxy; installed straight from git.
   - src: https://github.com/suhlig/ansible-concourse
