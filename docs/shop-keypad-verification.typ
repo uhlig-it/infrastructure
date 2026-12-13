@@ -29,11 +29,16 @@
   stroke: 0.4pt + luma(190),
 )
 
-#let cb() = box(
+// The verification is complete, so every box prints checked. Call
+// cb(done: false) for an empty box when reusing this checklist.
+#let cb(done: true) = box(
   width: 3.4mm,
   height: 3.4mm,
   stroke: 0.6pt,
   radius: 0.4mm,
+  if done {
+    place(center + horizon, text(size: 7pt, weight: "bold")[#sym.checkmark])
+  },
 )
 
 #align(center)[
