@@ -97,7 +97,7 @@ The label text:
 
 Footer: `2–3 und *0 nur bei entschärftem Alarm.` and `Radio: 2+/2- = Umschalten.` The second line makes the toggle explicit; the an/aus rows remain the intent.
 
-The Typst source is `label.typ` in the `mqtt-keypad` repository. Render it to PDF and print at 100% scale, without "fit to page". Fix it to the back of the keypad without covering the battery compartment or any pairing button, and check the orientation before gluing.
+The Typst source is `label.typ` in the `mqtt-keypad` repository; `label-a4.typ` places the same artwork on an A4 sheet with a dashed cutline and a 50 mm scale check. Render it to PDF and print at 100% scale, without "fit to page", then cut along the line. Fix it to the back of the keypad without covering the battery compartment or any pairing button, and check the orientation before gluing.
 
 ### State matrix
 
