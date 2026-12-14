@@ -102,7 +102,6 @@ jobs:
           oauth-client-id: ${{ secrets.ts_oauth_client_id }}
           oauth-secret: ${{ secrets.ts_oauth_secret }}
           tags: tag:ci
-          args: --accept-routes
       - name: Deploy
         working-directory: infrastructure
         env:
