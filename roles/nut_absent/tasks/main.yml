@@ -1,0 +1,20 @@
+---
+# The UPS has been gone for over a year. The stale netclient config kept
+# upsmon retrying a dead server and nut-server failing at every boot.
+- name: NUT services are stopped
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+  loop:
+    - nut-monitor.service
+    - nut-server.service
+  tags: [ nut, ups, service ]
+
+- name: NUT services stay masked
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    masked: true
+  loop:
+    - nut-monitor.service
+    - nut-server.service
+  tags: [ nut, ups, service ]

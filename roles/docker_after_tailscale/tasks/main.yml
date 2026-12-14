@@ -1,0 +1,25 @@
+---
+# At boot, Docker used to start before Tailscale had rewritten /etc/resolv.conf.
+# Containers created in that window copied the pre-Tailscale resolver
+# (192.168.10.1) and could not resolve tailnet names such as shop.
+- name: Docker systemd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [ docker, tailscale, systemd, docker_order ]
+
+- name: Docker starts after Tailscale
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/10-tailscale-order.conf
+    content: |
+      [Unit]
+      After=tailscaled.service
+      Wants=tailscaled.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: systemd daemon-reload
+  tags: [ docker, tailscale, systemd, docker_order ]

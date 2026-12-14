@@ -20,10 +20,16 @@
       become: true
     - role: suhlig.foundation.main
       become: true
+    - role: nut_absent
+      become: true
+      tags: [nut, ups, service]
     - role: geerlingguy.docker
       become: true
       vars: { docker_users: [suhlig] }
       tags: [docker]
+    - role: docker_after_tailscale
+      become: true
+      tags: [docker, tailscale, systemd, docker_order]
     - role: homeassistant
       become: true
       tags: [docker, homeassistant]

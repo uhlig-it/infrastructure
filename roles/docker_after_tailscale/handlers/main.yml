@@ -1,0 +1,5 @@
+---
+- name: systemd daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+  tags: [ docker, tailscale, systemd, docker_order ]
