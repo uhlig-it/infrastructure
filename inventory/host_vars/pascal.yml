@@ -28,3 +28,8 @@ go2rtc_ffmpeg_url: https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-armh
 go2rtc_ffmpeg_bin: /usr/local/bin/ffmpeg-static
 go2rtc_streams:
   printer: ffmpeg:http://127.0.0.1:8080/?action=stream#video=h264
+
+# pascal logs heavily (OctoPrint, go2rtc, Tailscale); its /var/log outgrew the
+# 128M default and made log2ram's sync/start fail. 256M leaves room between the
+# weekly rotations.
+log2ram_size: "256M"
