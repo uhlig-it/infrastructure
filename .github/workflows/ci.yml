@@ -47,3 +47,40 @@ jobs:
             echo "== $pb"
             /tmp/ansible/bin/ansible-playbook --syntax-check "$pb"
           done
+      - name: Check that every local role is referenced
+        # An unreferenced role directory is dead deployment code; fail so it
+        # gets removed instead of lingering like rails-puma did.
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          roles_dir = Path("roles")
+          search_roots = [Path("playbooks"), Path("inventory"), Path(".github"), Path("roles")]
+          ignored = {roles_dir / ".gitkeep"}
+
+          orphans = []
+          for role in sorted(p for p in roles_dir.iterdir() if p.is_dir() and not p.name.startswith(".")):
+              for root in search_roots:
+                  if not root.exists():
+                      continue
+                  found = False
+                  for path in root.rglob("*"):
+                      if ".git" in path.parts or not path.is_file():
+                          continue
+                      if path in ignored or role in path.parents:
+                          continue
+                      try:
+                          if role.name in path.read_text(errors="ignore"):
+                              found = True
+                              break
+                      except OSError:
+                          pass
+                  if found:
+                      break
+              else:
+                  orphans.append(role.name)
+
+          if orphans:
+              raise SystemExit(f"Unreferenced local roles: {', '.join(orphans)}")
+          print("All local roles are referenced")
+          PY
