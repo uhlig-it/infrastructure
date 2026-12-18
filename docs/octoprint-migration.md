@@ -11,6 +11,7 @@ These come back from Ansible alone; nothing to copy off the old card.
 | Component | Provisioned by | Notes |
 | --- | --- | --- |
 | Baseline (upgrades, journald, timezone, NTP, zsh/dotfiles, apt tools, unattended upgrades, hostname) | `playbooks/machines/pascal.yml` (`thorian93.main.*`, `suhlig.foundation.main`) | Run after the first boot (Imager creates `suhlig`). `minimal` runs a full apt upgrade; reboot if it pulled a new kernel, then re-run. |
+| `log2ram` (`/var/log` in RAM, journald capped at 64M) | `suhlig.foundation.raspberry_pi` (pulls in `suhlig.foundation.log2ram`) via `playbooks/machines/pascal.yml` | Keeps log and journal writes off the SD card, same as the other Pis. |
 | nginx reverse proxy (`/` → `127.0.0.1:5000`, `/webcam/` → `127.0.0.1:8080`), haproxy removal, legacy cert cleanup | `roles/octoprint` via `playbooks/machines/pascal.yml` | The OctoPrint service itself is not managed by this role. |
 | go2rtc + static ffmpeg + config + systemd unit | `roles/go2rtc` + `inventory/host_vars/pascal.yml` | **Flash the 32-bit armhf OctoPi 1.1.0 image**; `go2rtc_ffmpeg_url` in host_vars is the armhf static build. If you choose arm64, update that URL to the arm64 static build first. |
 | shop-health probe script, service and timer | `roles/shop-health` via `playbooks/machines/pascal.yml` | Needs `ping`; verify `shop_health{mode="lan"}` after a minute. |

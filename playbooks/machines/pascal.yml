@@ -23,6 +23,11 @@
       become: true
     - role: suhlig.foundation.main
       become: true
+    - role: suhlig.foundation.raspberry_pi
+      # Tasks elevate themselves where needed. Running the whole role as root
+      # would trip OctoPi's /root/bin/git sanity check during log2ram's clone.
+      become: false
+      tags: [ suhlig, raspi, raspberry, pi ]
     - role: octoprint
       become: true
       tags: [ octoprint, proxy ]

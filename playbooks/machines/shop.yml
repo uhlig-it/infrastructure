@@ -36,9 +36,6 @@
       tags: [mediamtx]
     - role: uhlig-it.ansible-role-mosquitto-bridge
       tags: [mqtt, mosquitto, bridge]
-    - role: suhlig.foundation.log2ram
-      become: true
-      tags: [log2ram, sd, storage, stability]
     - role: uhlig-it.duckdns
       become: true
       tags: [dns, duckdns, network, dhcp]
