@@ -6,10 +6,146 @@
   hosts: neon
   become: true
   gather_facts: true
+  vars:
+    picoshare_version: 1.5.5
+    picoshare_architectures:
+      x86_64: amd64
+      aarch64: arm64
+      armv7l: armv7
+    picoshare_user: picoshare
+    picoshare_port: 4001
+    picoshare_behind_proxy: true
+    data_dir: /var/lib/picoshare
+    old_picoshare_unit: /etc/systemd/user/picoshare.service
+  pre_tasks:
+    - name: PicoShare release architecture is supported
+      ansible.builtin.assert:
+        that: ansible_facts['architecture'] in picoshare_architectures
+        fail_msg: >-
+          PicoShare has no release for architecture '{{ ansible_facts['architecture'] }}'
+          (supported: {{ picoshare_architectures.keys() | join(', ') }}).
+      tags: [picoshare, files, binary]
+
+    # The old deployment ran PicoShare as a systemd user service. The first run
+    # stops it and moves its SQLite database into data_dir before the role
+    # installs the system unit; every path is stat-guarded so re-runs are safe.
+    - name: PicoShare account is inspected for the old per-user deployment
+      ansible.builtin.command: "getent passwd {{ picoshare_user }}"
+      register: picoshare_passwd_entry
+      changed_when: false
+      failed_when: false
+      tags: [picoshare, files, migration]
+
+    - name: Old PicoShare passwd line is captured
+      ansible.builtin.set_fact:
+        picoshare_passwd_line: "{{ picoshare_passwd_entry.stdout | default('') }}"
+      tags: [picoshare, files, migration]
+
+    - name: Old PicoShare account facts are set
+      ansible.builtin.set_fact:
+        picoshare_old_home: "{{ picoshare_passwd_line.split(':')[5] if picoshare_passwd_line else '' }}"
+        picoshare_old_uid: "{{ picoshare_passwd_line.split(':')[2] if picoshare_passwd_line else '' }}"
+      tags: [picoshare, files, migration]
+
+    - name: Old PicoShare files are inspected
+      when: picoshare_old_home | length > 0
+      tags: [picoshare, files, migration]
+      block:
+        - name: Old PicoShare database files are inspected
+          ansible.builtin.stat:
+            path: "{{ picoshare_old_home }}/.local/state/picoshare/{{ item }}"
+          loop:
+            - store.db
+            - store.db-wal
+            - store.db-shm
+          register: old_picoshare_state_file_stats
+
+        - name: Old PicoShare systemd user unit is inspected
+          ansible.builtin.stat:
+            path: "{{ old_picoshare_unit }}"
+          register: old_picoshare_unit_stat
+
+        - name: Linger state for the old PicoShare account is inspected
+          ansible.builtin.stat:
+            path: "/var/lib/systemd/linger/{{ picoshare_user }}"
+          register: old_picoshare_linger_stat
+
+    - name: New PicoShare database is inspected
+      ansible.builtin.stat:
+        path: "{{ data_dir }}/store.db"
+      register: picoshare_db_stat
+      tags: [picoshare, files, migration]
+
+    - name: Old PicoShare user service is stopped and disabled
+      when:
+        - picoshare_old_home | length > 0
+        - old_picoshare_unit_stat is defined
+        - old_picoshare_unit_stat.stat.exists
+      tags: [picoshare, files, migration]
+      block:
+        - name: Old PicoShare user service is stopped and disabled
+          become_user: "{{ picoshare_user }}"
+          ansible.builtin.systemd:
+            name: picoshare.service
+            scope: user
+            state: stopped
+            enabled: false
+          environment:
+            XDG_RUNTIME_DIR: "/run/user/{{ picoshare_old_uid }}"
+
+        - name: Old PicoShare user unit is archived
+          ansible.builtin.command: "mv {{ old_picoshare_unit }} /root/picoshare.service.retired"
+
+    - name: Old PicoShare linger is disabled
+      when:
+        - picoshare_old_home | length > 0
+        - old_picoshare_linger_stat is defined
+        - old_picoshare_linger_stat.stat.exists
+      ansible.builtin.command: "loginctl disable-linger {{ picoshare_user }}"
+      tags: [picoshare, files, migration]
+
+    - name: Old PicoShare database is moved into data_dir
+      when:
+        - picoshare_old_home | length > 0
+        - old_picoshare_state_file_stats is defined
+        - old_picoshare_state_file_stats.results | selectattr('stat.exists') | list | length > 0
+        - not picoshare_db_stat.stat.exists
+      tags: [picoshare, files, migration]
+      block:
+        - name: PicoShare data directory exists for the database move
+          ansible.builtin.file:
+            path: "{{ data_dir }}"
+            state: directory
+            owner: "{{ picoshare_user }}"
+            group: "{{ picoshare_user }}"
+            mode: "0750"
+
+        - name: Old PicoShare database files are moved
+          ansible.builtin.command:
+            argv:
+              - mv
+              - "{{ picoshare_old_home }}/.local/state/picoshare/{{ item.item }}"
+              - "{{ data_dir }}/{{ item.item }}"
+          loop: "{{ old_picoshare_state_file_stats.results | selectattr('stat.exists') | list }}"
+          loop_control:
+            label: "{{ item.item }}"
   roles:
-    - role: suhlig.foundation.picoshare
+    - role: uhlig-it.simple_systemd_service
       vars:
-        picoshare_behind_proxy: true
+        program:
+          name: picoshare
+          description: PicoShare file sharing for files.uhlig.it
+          runtime_user: "{{ picoshare_user }}"
+          binary: >-
+            https://codefloe.com/mtlynch/picoshare/releases/download/v{{ picoshare_version }}/picoshare-v{{ picoshare_version }}-{{ ansible_system | lower }}-{{ [ansible_facts['architecture']] | map('extract', picoshare_architectures) | first }}.tar.gz
+          data_dir: "{{ data_dir }}"
+          parameters:
+            - -db
+            - "{{ data_dir }}/store.db"
+          environment:
+            PORT: "{{ picoshare_port }}"
+            PS_BEHIND_PROXY: "{{ picoshare_behind_proxy | bool | lower }}"
+            PS_SHARED_SECRET: "{{ picoshare.shared_secret }}"
       tags: [picoshare, files, systemd, service]
     - role: suhlig.caddy_reverse_proxy
       vars:
