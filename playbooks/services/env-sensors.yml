@@ -5,6 +5,7 @@
 - name: Deploy the env-sensors exporter
   hosts: wordclock:shop
   become: true
+  gather_facts: true
   roles:
     - role: uhlig-it.simple_systemd_service
       become: true
@@ -12,12 +13,13 @@
         program:
           name: env-sensors
           description: Export sensor measurements for Prometheus
+          runtime_user: env-sensors
+          groups: [i2c]
           binary: "{{ service_binary }}"
           parameters:
             - --i2c-bus "{{ i2c_bus }}"
             - --bme280-address "{{ bme280_address }}"
-            - "{% if tsl2561_address is defined %}--tsl2561-address {{ tsl2561_address }}{% endif %}"
             - --location "{{ location }}"
-            - --bind-address "{{ inventory_hostname }}":9103
+            - "--bind-address {{ ansible_facts['tailscale0']['ipv4']['address'] }}:9103"
             - --verbose
       tags: [sensor, bme280, tsl2561, systemd, service]

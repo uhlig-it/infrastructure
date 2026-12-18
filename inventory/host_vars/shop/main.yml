@@ -40,5 +40,4 @@ mqtt_gpio_binary_sensor_device_class: door
 
 # env-sensors
 bme280_address: "0x76"
-tsl2561_address: "0x39"
 location: werkstatt
