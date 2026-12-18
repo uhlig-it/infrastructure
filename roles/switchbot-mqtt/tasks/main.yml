@@ -1,9 +1,21 @@
 - name: Dependencies are installed
   ansible.builtin.apt: { name: "{{ packages }}" }
-  vars: { packages: [ pipx ] }
+  vars: { packages: [ python3-venv ] }
   tags: [ apt, pip ]
+- name: Pipx virtualenv is present
+  ansible.builtin.command:
+    cmd: python3 -m venv /opt/pipx
+    creates: /opt/pipx/bin/pip
+  tags: [ python, pip ]
+- name: Pipx is installed
+  ansible.builtin.pip:
+    name: pipx>=1.7.0
+    executable: /opt/pipx/bin/pip
+  tags: [ python, pip ]
 - name: "{{ ansible_role_name }} is installed"
-  community.general.pipx: { name: switchbot-mqtt }
+  community.general.pipx:
+    name: switchbot-mqtt
+    executable: /opt/pipx/bin/pipx
   tags: [ python, pip ]
 - name: Systemd service is present
   ansible.builtin.template:
