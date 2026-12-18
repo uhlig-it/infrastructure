@@ -39,4 +39,5 @@
 - import_playbook: services/tasmota-firmware-proxy.yml
 - import_playbook: services/speedtest-exporter.yml
 - import_playbook: services/shorts.yml
+- import_playbook: services/picoshare.yml
 - import_playbook: services/www.yml

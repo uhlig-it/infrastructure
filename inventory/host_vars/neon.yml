@@ -4,7 +4,7 @@ ansible_user: root
 # Tailscale identity.
 tailscale_tags: [tag:server]
 
-# Hosts kehrkraft, GoToSocial and uhlig.it. The speisehof.de and nowak-reisen.de
+# Hosts kehrkraft, GoToSocial, files.uhlig.it (PicoShare) and uhlig.it. The speisehof.de and nowak-reisen.de
 # services, and neon's own baseline, moved to nowak-reisen/infrastructure.
 
 # Host key for the Concourse deploy task's known_hosts. The task-library's

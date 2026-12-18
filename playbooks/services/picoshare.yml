@@ -1,0 +1,18 @@
+---
+# Source: github.com/uhlig-it/files
+# Serves files.uhlig.it with PicoShare (https://codefloe.com/mtlynch/picoshare).
+# Secrets (picoshare.hostname, picoshare.shared_secret) live in the vault.
+- name: Deploy files.uhlig.it (PicoShare)
+  hosts: neon
+  become: true
+  gather_facts: true
+  roles:
+    - role: suhlig.foundation.picoshare
+      vars:
+        picoshare_behind_proxy: true
+      tags: [picoshare, files, systemd, service]
+    - role: suhlig.caddy_reverse_proxy
+      vars:
+        caddy_domain: "{{ picoshare.hostname }}"
+        caddy_port: "{{ picoshare_port | int }}"
+      tags: [caddy, proxy, files]
