@@ -3,12 +3,15 @@ ansible_user: suhlig
 
 # Tailscale identity and roles.
 tailscale_tags: [tag:server, tag:subnet-router]
+tailscale_run_ssh: true
 tailscale_routes: [192.168.1.0/24]
 
 # Workshop Pi: subnet router for the 192.168.1.0/24 LAN. It accepts routes for
 # the home LAN (the mosquitto bridge reaches opus there); a router does not
 # install its own advertised route, so shop-LAN routing stays direct.
-tailscale_args: --advertise-routes=192.168.1.0/24 --accept-routes --ssh
+# RunSSH is managed by `tailscale_run_ssh` (playbooks/fleet/tailscale_ssh.yml),
+# not by this args string.
+tailscale_args: --advertise-routes=192.168.1.0/24 --accept-routes
 
 # mediamtx camera (IMX219 Noir sensor).
 rpiCameraWidth: 1640

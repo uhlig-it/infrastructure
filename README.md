@@ -48,7 +48,7 @@ $ ansible-playbook playbooks/services/kehrkraft.yml
 
 ## Tailscale identity
 
-Device tags, the tailnet policy, and enabled subnet routes are declared in this repo and applied through the Tailscale API. The policy file is `playbooks/fleet/files/tailscale-policy.hujson`; host tags and routes live in `inventory/host_vars/*`.
+Device tags, the tailnet policy, and enabled subnet routes are declared in this repo and applied through the Tailscale API. The policy file is `playbooks/fleet/files/tailscale-policy.hujson`; host tags, routes, and `tailscale_run_ssh` live in `inventory/host_vars/*`. Tailscale SSH server state is converged by `playbooks/fleet/tailscale_ssh.yml` with `tailscale set --ssh`, which leaves routes and accept-routes untouched.
 
 ```command
 $ ansible-playbook playbooks/fleet/tailscale_policy.yml -e tailscale_api_check=true
