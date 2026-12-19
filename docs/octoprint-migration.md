@@ -38,7 +38,7 @@ None of this is in Ansible, the vault, or the OctoPrint backup. Copy it off the 
 | OctoPi sudoers for OctoPrint's restart/shutdown buttons and user-fix | `/etc/sudoers.d/octoprint-service`, `octoprint-shutdown`, `/root/bin/user-fix` | Image writes them for `pi`; the first-boot `user-fix.service` rewrites them to the first user (`suhlig`) when the image is booted. | Let the first boot finish (it may reboot itself once), then verify both sudoers files start with `suhlig`, not `pi`. |
 | Webcamd device pin | `/boot/octopi.txt` (on bookworm the boot files live under `/boot/firmware/`) | Host-local; OctoPi webcamd picks the first `/dev/video*` at daemon start and does not follow a renumbered camera. | Recreate `camera_usb_options="-r 640x480 -d /dev/v4l/by-id/usb-046d_0825_1A255C00-video-index0"`; the rest of the current file is stock (`enable_network_monitor=0`, `destination_host=192.168.1.1`). |
 | SSH host keys | `/etc/ssh/ssh_host_*` | New image generates new ones. | Optional: copy them to avoid `known_hosts` warnings; otherwise run `ssh-keygen -R pascal.tailnet-204f.ts.net`. |
-| HA OctoPrint integration config entry | Home Assistant `.storage/core.config_entries` (manual, not codified — noted in `docs/consolidation-plan.md`) | It points at `https://octoprint.tailnet-204f.ts.net` and uses the restored OctoPrint API key. | No change if the backup restores `api.key` and the node name is `pascal`; verify the integration loads and sensors update. |
+| HA OctoPrint integration config entry | Home Assistant `.storage/core.config_entries` (manual; re-add procedure below) | It points at `https://octoprint.tailnet-204f.ts.net` and uses the restored OctoPrint API key. | No change if the backup restores `api.key` and the node name is `pascal`; verify the integration loads and sensors update, or re-add it using [Home Assistant OctoPrint integration recovery](#home-assistant-octoprint-integration-recovery). |
 | Frigate camera source | `inventory/host_vars/opus/main.yml` | Uses `rtsp://pascal.tailnet-204f.ts.net:8554/printer`. | No change if the node name is `pascal`; verify `camera_fps` > 0 after. |
 
 Nothing else was found custom on the old instance (checked on 2026-12-17): no crontabs for the old `pi` or `suhlig` users, no custom udev rules, `/boot/config.txt` and `/boot/cmdline.txt` carry only stock OctoPi settings (the CSI camera settings are unused by the USB webcam), `/etc/default/tailscaled` is the package default (`PORT=41641`), and `/etc/machine-id` is not used by any service here.
@@ -183,10 +183,29 @@ Only then retire the old SD card.
 
 Keep the old card untouched until the checks above pass. If the new card fails before you changed Tailscale identity, swap the old card back. If you restored `tailscaled.state` to the new card (Option A), the old card still carries the same node key: do not boot it while the new card is online; restore or re-authenticate it deliberately instead. If you chose Option B and deleted the old node, the old card would need an interactive `tailscale login` to rejoin.
 
+## Home Assistant OctoPrint integration recovery
+
+The OctoPrint integration is a Home Assistant config entry in `/opt/homeassistant/.storage/core.config_entries`; it is not a YAML package and the `homeassistant` role does not manage `.storage`. The current entry uses host `octoprint.tailnet-204f.ts.net`, port `443`, SSL on, verify SSL off, path `/`, and an OctoPrint application API key.
+
+If Home Assistant was rebuilt from scratch without restoring the `.storage` backup, re-add the integration through the UI:
+
+1. Verify from the Home Assistant host that `curl -fsSI https://octoprint.tailnet-204f.ts.net/` reaches OctoPrint and that `pascal` is running the OctoPrint service.
+2. In Home Assistant open **Settings → Devices & services → Add integration** and choose **OctoPrint**.
+3. Enter an OctoPrint admin username (the restored OctoPrint backup has `fpu`, `pi`, and `suhlig` logins) and these connection values:
+   - **Host:** `octoprint.tailnet-204f.ts.net`
+   - **Port:** `443`
+   - **Path:** `/`
+   - **Use SSL:** on
+   - **Verify SSL certificate:** off
+4. While Home Assistant retrieves the application API key, open the OctoPrint UI when prompted and select **Allow** on the **Home Assistant** access request (the application key is valid for 300 seconds).
+5. Confirm the integration finishes and its sensors update. The resulting entry should have host `octoprint.tailnet-204f.ts.net` and port `443`; there is no need to edit `.storage` by hand.
+
+If restoring a Home Assistant backup, the existing entry may already be present; check **Settings → Devices & services** first and only re-add it if it is missing.
+
 ## Repo gaps this migration exposes
 
 - The webcam `camera_usb_options` line in `/boot/firmware/octopi.txt` is host-local; `roles/octoprint` could manage it.
 - The `suhlig` OS account and its SSH key come from Raspberry Pi Imager (the fleet convention), not from Ansible; `playbooks/machines/pascal.yml` also omits `github_user: suhlig` (which `shop`, `pi5`, and `ha-kiosk` set).
 - The OctoPrint systemd unit and its bind address are image-provided and unverified by Ansible; OctoPi 1.1.0's `User=1000` convention and first-boot `user-fix` are what make dropping `pi` work, so verify them after flashing.
-- The HA OctoPrint config entry is still a manual edit (already tracked in `docs/consolidation-plan.md`).
+- The HA OctoPrint config entry is still manual; the [recovery procedure](#home-assistant-octoprint-integration-recovery) above records it.
 - Tailscale identity is intentionally not automated (`tailscale_up_skip: true`); the two identity paths above remain manual.
