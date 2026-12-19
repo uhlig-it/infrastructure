@@ -264,14 +264,22 @@ $ printf '%s\n' 'suhlig ALL=(ALL) NOPASSWD: ALL' | ssh pi@ha-kiosk 'sudo tee /et
 $ ansible-playbook playbooks/fleet/deploy_key.yml --limit 'neon,soda,ha-kiosk' -e ansible_user=suhlig
 ```
 
-Verified on 2026-12-19: `sudo -n true` succeeds as `suhlig` on all three; `ssh suhlig@neon` and `ssh suhlig@soda` authenticate via Tailscale SSH (`Remote protocol version 2.0, remote software version Tailscale`), `ssh suhlig@ha-kiosk` authenticates with the public key (`RunSSH` is still false there); `root` on `neon` and `pi` on `ha-kiosk` remain usable, and the `lightdm`/`labwc`/`touchkio` kiosk processes still run as `pi`. Inventory `ansible_user` is now `suhlig` for `neon`, `soda`, `ha-kiosk`, and every `tag:server` host; `ha-kiosk` pins `touchkio_user`/`touchkio_home`/`touchkio_user_uid` to `pi`/`/home/pi`/`1000` so the kiosk session stays on `pi`. The SSH policy still allows `root` and `pi`; keep `root` until a real CI deploy succeeds as `suhlig`.
+Verified on 2026-12-19: `sudo -n true` succeeds as `suhlig` on all three; `ssh suhlig@neon` and `ssh suhlig@soda` authenticate via Tailscale SSH (`Remote protocol version 2.0, remote software version Tailscale`), `ssh suhlig@ha-kiosk` authenticates with the public key (`RunSSH` is still false there); `root` on `neon` and `pi` on `ha-kiosk` remain usable, and the `lightdm`/`labwc`/`touchkio` kiosk processes still run as `pi`. Inventory `ansible_user` is now `suhlig` for `neon`, `soda`, `ha-kiosk`, and every `tag:server` host; `ha-kiosk` pins `touchkio_user`/`touchkio_home`/`touchkio_user_uid` to `pi`/`/home/pi`/`1000` so the kiosk session stays on `pi`. Afterward, the SSH policy removed `root`/`pi` (PR #26), real CI deploys to `neon`, `shop`, and `opus` succeeded as `suhlig` (including `kehrkraft` after the policy change), `sshTests` were added (PR #27), and `RunSSH` is managed by `tailscale_run_ssh` through `playbooks/fleet/tailscale_ssh.yml` (PR #28). `soda` passed the reboot re-test; personal and server-to-server `root` entries remain as separate break-glass decisions.
 
 ## Follow-ups
 
 These are not part of the accepted decision; they are open items from the decision record and belong to later changes.
 
-- Create `suhlig` on `neon`/`soda` and `ha-kiosk`, then drop `root`/`pi` from the SSH rules.
-- Replace the catch-all ACL with explicit grants once the tags are stable.
-- Consider renaming `tag:ci` to `tag:deployer`; the name is a convention and `tag:ci` is source-only.
-- Consider a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
-- Add `sshTests` once the tags are applied and every destination has an instance; the policy currently relies on runbook verification.
+Completed 2026-12-19:
+
+- [x] Create `suhlig` on `neon`/`soda`/`ha-kiosk`, switch Ansible/CI to `suhlig`, and drop `root`/`pi` from the SSH rules; real CI deploys and manual SSH checks passed.
+- [x] Add `sshTests` for admin/CI access as `suhlig` and `root`/`pi` denials; Tailscale accepted the policy.
+- [x] Manage `RunSSH` explicitly with `tailscale_run_ssh` and `playbooks/fleet/tailscale_ssh.yml`; enabled on `tag:server` hosts (`neon`, `soda`, `opus`, `shop`, desired-on offline `pi5`) and disabled on `tag:appliance` hosts, with `soda` reboot re-tested.
+
+Remaining:
+
+- [ ] Replace the catch-all `*:*` ACL with explicit grants once the tags are stable.
+- [ ] Verify and enforce the declared state when offline `pi5` (`RunSSH=true`) and `thermoking` (`RunSSH=false`) return; note the appliances intentionally stay on key-based SSH for now.
+- [ ] Consider renaming `tag:ci` to `tag:deployer`; the name is a convention and `tag:ci` is source-only.
+- [ ] Consider a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
+- [ ] Decide when to retire key-based SSH break-glass and the remaining static deploy/authorized keys, including the personal `autogroup:self` `root` and server-to-server `root` rules.
