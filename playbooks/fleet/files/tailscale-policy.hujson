@@ -66,13 +66,12 @@
 		},
 
 		// Admins to general-purpose servers. autogroup:nonroot covers
-		// suhlig; root remains for the Hetzner hosts until they are migrated
-		// to suhlig.
+		// suhlig; root is no longer admitted through Tailscale SSH.
 		{
 			"action": "accept",
 			"src":    ["autogroup:admin"],
 			"dst":    ["tag:server"],
-			"users":  ["autogroup:nonroot", "root"]
+			"users":  ["autogroup:nonroot"]
 		},
 
 		// Server-to-server root (existing rule).
@@ -83,23 +82,21 @@
 			"users":  ["root"]
 		},
 
-		// CI deploys. The union is transitional: root on neon/soda,
-		// suhlig on shop. Drop root once suhlig is standardized.
+		// CI deploys, now exclusively as suhlig.
 		{
 			"action": "accept",
 			"src":    ["tag:ci"],
 			"dst":    ["tag:server"],
-			"users":  ["root", "suhlig"]
+			"users":  ["suhlig"]
 		},
 
 		// Appliance access is future-facing: no appliance runs Tailscale SSH
-		// today. suhlig is the target; pi remains for ha-kiosk until it is
-		// migrated.
+		// today. suhlig is the admin login; pi is no longer admitted.
 		{
 			"action": "accept",
 			"src":    ["autogroup:admin"],
 			"dst":    ["tag:appliance"],
-			"users":  ["suhlig", "pi"]
+			"users":  ["suhlig"]
 		},
 		{
 			"action": "accept",
