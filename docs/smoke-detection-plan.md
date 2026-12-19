@@ -4,7 +4,7 @@ Workspace/branch: `add-smoke-detection-via-INMP441`. wtg space at `~/workspace/a
 
 ## Goal
 
-Add INMP441 I2S MEMS microphones so Frigate can raise `smoke_detector` / `fire_alarm` audio events for the smoke detectors. Each sensor is a self-contained **ESP32 node** that publishes its microphone on the network; the single Frigate at `opus` consumes the streams as audio sources. Everything is deployed from this repo. Status: the **home** node (living room) is deployed, flashed and streaming; the **shop** node is pending hardware. **Frigate's built-in audio detection turned out not to detect our (German) smoke alarms** (see *Detection findings*), so the detection mechanism is being replaced. Two sites — the living room at home and the workshop at the shop.
+Add INMP441 I2S MEMS microphones so Frigate can raise `smoke_detector` / `fire_alarm` audio events for the smoke detectors. Each sensor is a self-contained **ESP32 node** that publishes its microphone on the network; the single Frigate at `opus` consumes the streams as audio sources. Everything is deployed from this repo. Status: the **home** node (living room) and the **shop** node (werkstatt) are deployed, flashed and running; **Frigate's built-in audio detection turned out not to detect our (German) smoke alarms** (see *Detection findings*), so detection moved to the purpose-built on-device detector. Remaining work is the acoustic confirmation/retune of `smoke_shop_v1` and the `shop-router` DHCP reservation for the shop node. Two sites — the living room at home and the workshop at the shop.
 
 ## Why an ESP32 node instead of wiring the mic to the Pi
 
@@ -91,8 +91,8 @@ go2rtc on `ha-kiosk` published the mic as `rtsp://ha-kiosk:8554/mic` using an ff
 - **README.md** in `uhlig-it/esp32-mic-node` documents the working `ffplay` commands (no `-rtsp_transport tcp` — the transport flag causes failures with this RTSP server implementation) and all prerequisites.
 - The node also runs a **Basic-auth HTTP server on port 80** (`src/web.cpp`): a live status page at `/` (server-sent events), Prometheus metrics at `/metrics` (`esp32_mic_*`, incl. the active `ssid`, the `network` role and a `build` stamp) for VictoriaMetrics to scrape, a firmware-upload form at `/update` (plus ArduinoOTA), and the placeholder frame at `/dummy.mjpg`. It joins a **secondary Wi-Fi** if the primary is unreachable within 10 s.
 - A parametric **3D-printable enclosure** for the node ships in `design/` (FreeCAD model → STL, plus a tuned Cura profile).
-- **Shop site:** not yet deployed (needs INMP441 hardware + wiring + shop-router DHCP reservation).
-- **Stable address (shop):** DHCP reservation in `shop-router/hosts.yml` is one entry — pending hardware.
+- **Shop site:** deployed 2026-10-15 (`shop` firmware, `profile smoke_shop_v1`, publishing `mic/werkstatt/smoke_alarm`); remaining work is the acoustic confirmation/retune and the DHCP reservation.
+- **Stable address (shop):** one entry in `shop-router/hosts.yml` is still pending; the node had a dynamic lease (`192.168.1.147` at first check), intended `192.168.1.40`.
 - **Reachability test:** the home node is verified reachable from this Mac (`ffplay`) *and* from `opus` — Frigate's stats report the `living_room` camera live with audio (the home node shares `opus`'s LAN, so no relay is involved).
 - **Upstream PR:** PR #35 against `rjsachse/ESP32-RTSPServer` contains the three commits. (Pushed to fork and submitted — pending upstream review.)
 
@@ -102,7 +102,7 @@ go2rtc on `ha-kiosk` published the mic as `rtsp://ha-kiosk:8554/mic` using an ff
 - The home node (`192.168.10.40`) is a Frigate camera, `living_room`: its audio arrives over RTSP (`roles: [audio]`), with a global `audio.listen: [smoke_detector, fire_alarm]` and an RMS gate (`min_volume`). Confirmed live — Frigate's stats report a low `audio_rms` (~6–11) for the quiet room.
 - `roles/frigate/templates/config.yml.j2` grew optional per-camera audio (`mic`, `audio_only`, `disarm_audio`) plus the global `audio:` block.
 - **Frigate needs a video stream for every camera** — it "always decodes a stream ... even if [object detection is] disabled", and has no video-less camera mode. So `living_room` also gets a `detect` input that is a **placeholder MJPEG**: a fixed 640×480 FuBK test card captioned "This stream is audio-only" (~1 fps) that the mic node itself serves at `http://<node>/dummy.mjpg`. `detect`/`record`/`snapshots` are off for it and `hwaccel_args` is cleared (the global QSV preset does not apply to MJPEG). go2rtc cannot restream an audio-only source (its RTSP server carries video only), which is why Frigate reads the node directly. The node credits the card's Wikimedia original (CC BY-SA 3.0) and shows it in a Video section on the status page.
-- **Shop node: pending hardware.** `werkstatt` will take its audio through the same `mic` mechanism; `disarm_audio` is already supported so the shop stream mutes with the `disarmed` profile.
+- **Shop node:** deployed 2026-10-15; it detects on-device and publishes `mic/werkstatt/smoke_alarm`. The on-device detector is the shipped path (see Phase 6).
 - **`min_volume`** is 200 (lowered from the 500 default so a real alarm horn opens the gate; ambient peaks ~45). In practice moot — the model does not detect our alarms (see *Detection findings*).
 
 ### Phase 5 — alerting (done; home + shop fire/smoke)
@@ -114,7 +114,7 @@ Home Assistant (on `opus`, `2026.10.1`) pushes an **emergency (critical) iOS not
 
 They are **codified in the node's repo**: [`uhlig-it/esp32-mic-node`](https://github.com/uhlig-it/esp32-mic-node) ships `ha/smoke_detection.yaml.j2`, and `playbooks/services/esp32-mic-node.yml` renders it to `opus:/opt/homeassistant/packages/smoke_detection.yaml` with the notify service from `inventory/host_vars/opus`. The `homeassistant` role still ensures `configuration.yaml` loads the `packages/` directory, so the alerting survives an HA rebuild. (The workshop alarm's notification/NFC automations and their helpers follow the same rule: `uhlig-it/shop-alarm` ships `ha/shop_alarm.yaml.j2`, and the `shop-alarm` role renders it into the same packages directory. The rest of HA's `automations.yaml` — the UI-managed home automations — stays hand-managed.)
 
-**Note (2026-10-13):** both automations now trigger on the detector's topics — `mic/living_room/smoke_alarm` (fires in practice; a test-button press produced the critical push) and `mic/werkstatt/smoke_alarm` (ready; fires once the shop node is deployed). The old `frigate/<camera>/audio/*` triggers are gone.
+**Note (2026-10-13):** both automations now trigger on the detector's topics — `mic/living_room/smoke_alarm` (fires in practice; a test-button press produced the critical push) and `mic/werkstatt/smoke_alarm` (shop node deployed; acoustic confirmation pending). The old `frigate/<camera>/audio/*` triggers are gone.
 
 ### Phase 6 — purpose-built smoke-alarm detector (done; on-device shipped, server-side retired)
 
