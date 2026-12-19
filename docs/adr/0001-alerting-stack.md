@@ -190,7 +190,7 @@ Uptime Kuma runs on `opus`, inside the same home and Tailscale environment. It i
 
 ### Risks
 
-- The systemd/textfile alerts silently do nothing if the unprivileged `node-exp` user cannot read systemd state. Confirmed working on `shop` and `pi5`; the eight hosts still on the vendor role (`soda`, `neon`, `opus`, `wordclock`, `hansahaus`, `fortcarsta`, `pascal`, `ha-kiosk`) stay unconfirmed until they run the local role.
+- The systemd/textfile alerts silently do nothing if the unprivileged `node-exp` user cannot read systemd state. Confirmed working on all hosts after the local `node_exporter` rollout on 2026-12-19.
 - A Hetzner-wide outage takes both `soda` and `neon`; only the external check notices.
 - If Healthchecks.io is down, the dead-man's switch is down. A second external check at a different provider is possible but adds cost and complexity.
 - The phone/person SPOF is only partially solved by a second channel; response remains a social commitment.
@@ -205,7 +205,7 @@ Uptime Kuma runs on `opus`, inside the same home and Tailscale environment. It i
 
 ## 10. Implementation order
 
-1. Done (2026-12-05) on `shop` and `pi5`: `node_systemd_unit_state` and `node_textfile_mtime_seconds` are scraped and both collectors report success. The other node exporters still run the vendor role and need the same run.
+1. Done on all hosts (2026-12-19): `node_systemd_unit_state`, `node_textfile_mtime_seconds`, and `mountinfo_entries` are present and both the `systemd` and `textfile` collectors report success.
 2. Add `roles/vmalert` and `roles/alertmanager` (or one `roles/alerting`) with systemd units, pinned versions/checksums, config templates and `no_log` secrets.
 3. Deploy to `neon`; bind both services to loopback; point vmalert at `svc:metrics`; expose the UIs only over Tailscale.
 4. Configure Alertmanager receivers: HA webhook for the critical push, email/Telegram for the second channel, and the Watchdog webhook to Healthchecks.io.

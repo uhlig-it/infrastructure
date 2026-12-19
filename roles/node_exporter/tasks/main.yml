@@ -25,6 +25,47 @@
     system: true
   tags: [ install ]
 
+- name: Existing node exporter account is inspected
+  ansible.builtin.command:
+    argv:
+      - getent
+      - passwd
+      - "{{ node_exporter_system_user }}"
+  register: node_exporter_account
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: [ install ]
+
+- name: Existing node exporter primary group is inspected
+  ansible.builtin.command:
+    argv:
+      - id
+      - -ng
+      - "{{ node_exporter_system_user }}"
+  register: node_exporter_primary_group
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: node_exporter_account.rc == 0
+  tags: [ install ]
+
+# usermod refuses to change a user that still has running processes. The vendor
+# role created node-exp with primary group users and home /, so the account
+# adjustment below needs the old exporter stopped first. The service is started
+# again later in this role.
+- name: Running node exporter is stopped before its account is adjusted
+  ansible.builtin.service:
+    name: node_exporter
+    state: stopped
+  when:
+    - node_exporter_account.rc == 0
+    - >-
+      (node_exporter_account.stdout.split(':')[5] | default('')) != node_exporter_config_dir
+      or (node_exporter_account.stdout.split(':')[6] | default('')) != '/usr/sbin/nologin'
+      or (node_exporter_primary_group.stdout | default('') | trim) != node_exporter_system_group
+  tags: [ install ]
+
 - name: System user exists
   ansible.builtin.user:
     name: "{{ node_exporter_system_user }}"
