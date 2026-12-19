@@ -1,0 +1,34 @@
+---
+# Converge each node's Tailscale SSH server (RunSSH) to `tailscale_run_ssh`.
+# `tailscale_args` is not applied while `tailscale_up_skip: true`, so RunSSH is
+# set explicitly. `tailscale set` changes only the SSH preference; it leaves
+# advertised routes, exit-node, and accept-routes preferences untouched.
+- name: Converge Tailscale SSH enablement
+  hosts: all
+  become: true
+  gather_facts: false
+  ignore_unreachable: true
+  tasks:
+    - name: Tailscale SSH preference is inspected
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - debug
+          - prefs
+      register: tailscale_prefs
+      changed_when: false
+      check_mode: false
+      tags: [tailscale, ssh]
+
+    - name: Tailscale SSH enablement matches inventory
+      ansible.builtin.command:
+        argv:
+          - tailscale
+          - set
+          - "--ssh={{ 'true' if tailscale_run_ssh | default(false) | bool else 'false' }}"
+          - "--accept-risk=lose-ssh"
+      when: >-
+        (tailscale_prefs.stdout | from_json).RunSSH
+        != (tailscale_run_ssh | default(false) | bool)
+      changed_when: true
+      tags: [tailscale, ssh]

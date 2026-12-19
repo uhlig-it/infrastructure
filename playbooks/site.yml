@@ -7,6 +7,7 @@
 # kehrkraft and uhlig.social still run there.
 - import_playbook: fleet/deploy_key.yml
 - import_playbook: fleet/tailscale.yml
+- import_playbook: fleet/tailscale_ssh.yml
 - import_playbook: fleet/tailscale_policy.yml
 - import_playbook: fleet/tailscale_tags.yml
 - import_playbook: fleet/metrics.yml

@@ -3,6 +3,9 @@ ansible_user: suhlig
 
 # Tailscale identity.
 tailscale_tags: [tag:server]
+# Unverified while the node is offline; tailscale_ssh.yml enforces it when it
+# returns.
+tailscale_run_ssh: true
 
 # mqtt-gpio-binary-sensor
 # pi5 publishes to the opus broker (as `frigate`); the master list lives with

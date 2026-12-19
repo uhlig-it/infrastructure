@@ -13,6 +13,11 @@ timezone: Europe/Berlin
 # routers, for site-to-site) and soda (VictoriaMetrics scrapes both LANs).
 tailscale_up_skip: true
 tailscale_args: ""
+# Desired Tailscale SSH server state, enforced explicitly by
+# playbooks/fleet/tailscale_ssh.yml. `tailscale_args` is not applied while
+# `tailscale_up_skip` is true. Server hosts opt in in host_vars; fixed-purpose
+# appliances keep key-based SSH.
+tailscale_run_ssh: false
 # Tailnet name for the Tailscale API playbooks; "-" is the default tailnet of
 # the API token.
 tailscale_tailnet: "-"
