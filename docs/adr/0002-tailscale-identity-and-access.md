@@ -129,16 +129,22 @@ Rejected. It re-authenticates the node, requires local access and auth keys, and
 - **Static keys:** the CI deploy key remains for key-based hosts and break-glass access. The tag migration removes the need for it on `shop`'s Tailscale SSH path, but does not remove the key itself.
 - **Source of truth:** because the API helper overwrites the policy, any emergency admin-console edit must be folded back into `tailscale-policy.hujson` before the next run.
 
-## 7. Open follow-ups
+## 7. Follow-ups
 
 These are open issues recorded after the initial rollout; they are not part of the accepted decision. The runbook's [Follow-ups](../tailscale-identity-migration.md#follow-ups) section remains the working checklist.
 
-- **SSH OS accounts:** create `suhlig` on `neon`, `soda`, and `ha-kiosk`. Verify Ansible and CI can log in as `suhlig`, then remove `root` from the `tag:server` admin and CI SSH rules and `pi` from the `tag:appliance` admin rule. Transitional `root` in `tag:ci` → `tag:server` stays until CI uses `suhlig` on every server.
-- **SSH enablement drift:** a live `RunSSH` check on 2026-12-19 found Tailscale SSH enabled on `neon`, `soda`, and `shop`; disabled on `opus`, `wordclock`, `pascal`, `ha-kiosk`, `hansahaus`, and `fortcarsta`; and unverified on offline `thermoking` and `pi5`. Because `tailscale_up_skip: true`, inventory `tailscale_args` are not applied: only `shop` and `thermoking` carry `--ssh`, while `neon` and `soda` run Tailscale SSH without `--ssh` in host vars. Decide which hosts should run Tailscale SSH and manage `RunSSH` explicitly instead of relying on `tailscale_args`.
-- **`sshTests`:** add policy assertions to `tailscale-policy.hujson` once tags and OS accounts are stable. The syntax is `{"src": ..., "dst": [...], "accept": [...], "check": [...], "deny": [...]}` where `src` and `dst` may name users, groups, tags, or hosts (not `*`). Suggested cases: `autogroup:admin` → `tag:server` accepts `suhlig`, `tag:ci` → `tag:server` accepts `suhlig`, and `root`/`pi` are denied on server/appliance destinations after the account cleanup.
-- **Catch-all ACL:** replace the `*:*` network ACL with explicit grants once the tags are stable.
-- **Naming and deploy user:** consider renaming `tag:ci` to `tag:deployer` and a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
-- **Break-glass access:** keep key-based SSH as break-glass until Tailscale SSH is enabled and verified across the fleet.
+Completed 2026-12-19:
+
+- [x] **SSH OS accounts and policy cleanup:** `suhlig` exists with passwordless sudo and admin keys on `neon`, `soda`, and `ha-kiosk`; Ansible connections use `suhlig` for the servers and `ha-kiosk`; `root` was removed from the `tag:server` admin and CI SSH rules and `pi` from the `tag:appliance` admin rule. Real CI deploys succeeded as `suhlig`, including after the policy cleanup. Personal `autogroup:self` `root` and server-to-server `root` rules remain for now as separate break-glass decisions.
+- [x] **SSH enablement drift:** `tailscale_run_ssh` (default false) now declares the desired `RunSSH` state, and `playbooks/fleet/tailscale_ssh.yml` enforces it with `tailscale set --ssh` without touching routes, exit-node, or accept-routes. It is true for all `tag:server` hosts (`neon`, `soda`, `opus`, `shop`, and desired-on offline `pi5`) and false for `tag:appliance` hosts (`pascal`, `hansahaus`, `fortcarsta`, `wordclock`, `ha-kiosk`, and desired-off offline `thermoking`). `soda` passed the reboot re-test.
+- [x] **`sshTests`:** policy assertions were added for admin and CI access to `tag:server` and `tag:appliance` as `suhlig`, with `root`/`pi` denials, and Tailscale accepted them.
+
+Remaining:
+
+- [ ] **Catch-all ACL:** replace the `*:*` network ACL with explicit grants once the tags are stable.
+- [ ] **Hosts left on key-based SSH:** the `tag:appliance` hosts deliberately keep `RunSSH=false` and key-based SSH for now; verify and enforce the declared state when offline `pi5` and `thermoking` return. The personal `autogroup:self` `root` and server-to-server `root` entries also remain.
+- [ ] **Naming and deploy user:** consider renaming `tag:ci` to `tag:deployer` and a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
+- [ ] **Break-glass access:** decide when to retire key-based SSH break-glass and the remaining static deploy/authorized keys; keep them until that retirement is deliberately approved.
 
 ## 8. Implementation
 
