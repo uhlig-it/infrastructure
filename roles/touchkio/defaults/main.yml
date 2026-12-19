@@ -16,7 +16,9 @@ touchkio_arch_map:
 touchkio_arch: "{{ touchkio_arch_map[ansible_facts['architecture']] }}"
 
 # Login user that runs the graphical kiosk session and owns the systemd user
-# service. This is the connecting user (pi on ha-kiosk), not a system account.
+# service. Defaults to the connecting user; override on hosts where Ansible
+# connects as a different admin account (ha-kiosk connects as suhlig while the
+# kiosk session belongs to pi).
 touchkio_user: "{{ ansible_user_id }}"
 touchkio_home: "{{ ansible_facts['user_dir'] }}"
 touchkio_user_uid: "{{ ansible_user_uid }}"

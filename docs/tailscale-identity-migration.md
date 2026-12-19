@@ -245,6 +245,27 @@ If the token is missing or expired, the playbooks fail at the assert/API call wi
 
 The pattern generalizes to other dated secrets: record the issued date, check the age in a scheduled workflow, and open an issue before expiry. The Tailscale console also shows each token's expiry on its Keys page, which is the secondary check if notifications are ever missed.
 
+## Admin account bootstrap (`suhlig`)
+
+On 2026-12-19 the admin account was standardized ahead of dropping `root` and `pi` from the SSH policy. `suhlig` already existed on `neon` (UID 14501, zsh, home present, no keys or sudo) and `soda` (UID 1000, zsh, admin keys, sudoers); it did not exist on `ha-kiosk` (created as UID 1001; the kiosk runtime uses `pi` at UID 1000, which stays).
+
+The account method mirrors `suhlig.foundation.local_user`: `suhlig` with zsh, membership in the `sudo` group, passwordless sudo via `/etc/sudoers.d/suhlig` (`suhlig ALL=(ALL) NOPASSWD: ALL`, mode 0440, checked with `visudo -cf`), and SSH keys copied from the host's existing admin account (`root` on `neon`, `pi` on `ha-kiosk`), then the CI deploy key confirmed with `playbooks/fleet/deploy_key.yml` run as `suhlig`.
+
+```command
+# neon (as root): accounts already existed; add keys and sudo
+$ ssh root@neon 'install -d -m 700 -o suhlig -g suhlig /home/suhlig/.ssh && install -m 600 -o suhlig -g suhlig /root/.ssh/authorized_keys /home/suhlig/.ssh/authorized_keys && usermod -aG sudo suhlig'
+$ printf '%s\n' 'suhlig ALL=(ALL) NOPASSWD: ALL' | ssh root@neon 'tee /etc/sudoers.d/suhlig >/dev/null && chown root:root /etc/sudoers.d/suhlig && chmod 0440 /etc/sudoers.d/suhlig && visudo -cf /etc/sudoers.d/suhlig'
+
+# ha-kiosk (as pi): create suhlig with pi's admin keys, leave the kiosk on pi
+$ ssh pi@ha-kiosk 'sudo useradd --create-home --shell /usr/bin/zsh suhlig && sudo usermod -aG sudo suhlig && sudo install -d -m 700 -o suhlig -g suhlig /home/suhlig/.ssh && sudo install -m 600 -o suhlig -g suhlig /home/pi/.ssh/authorized_keys /home/suhlig/.ssh/authorized_keys'
+$ printf '%s\n' 'suhlig ALL=(ALL) NOPASSWD: ALL' | ssh pi@ha-kiosk 'sudo tee /etc/sudoers.d/suhlig >/dev/null && sudo chown root:root /etc/sudoers.d/suhlig && sudo chmod 0440 /etc/sudoers.d/suhlig && sudo visudo -cf /etc/sudoers.d/suhlig'
+
+# soda: suhlig already had keys and sudo; install the CI key as suhlig
+$ ansible-playbook playbooks/fleet/deploy_key.yml --limit 'neon,soda,ha-kiosk' -e ansible_user=suhlig
+```
+
+Verified on 2026-12-19: `sudo -n true` succeeds as `suhlig` on all three; `ssh suhlig@neon` and `ssh suhlig@soda` authenticate via Tailscale SSH (`Remote protocol version 2.0, remote software version Tailscale`), `ssh suhlig@ha-kiosk` authenticates with the public key (`RunSSH` is still false there); `root` on `neon` and `pi` on `ha-kiosk` remain usable, and the `lightdm`/`labwc`/`touchkio` kiosk processes still run as `pi`. Inventory `ansible_user` is now `suhlig` for `neon`, `soda`, `ha-kiosk`, and every `tag:server` host; `ha-kiosk` pins `touchkio_user`/`touchkio_home`/`touchkio_user_uid` to `pi`/`/home/pi`/`1000` so the kiosk session stays on `pi`. The SSH policy still allows `root` and `pi`; keep `root` until a real CI deploy succeeds as `suhlig`.
+
 ## Follow-ups
 
 These are not part of the accepted decision; they are open items from the decision record and belong to later changes.

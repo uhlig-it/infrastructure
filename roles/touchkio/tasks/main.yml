@@ -78,6 +78,8 @@
     owner: "{{ touchkio_user }}"
     group: "{{ touchkio_user }}"
     mode: "0644"
+  become: true
+  become_user: "{{ touchkio_user }}"
   notify: Restart touchkio
   tags: [ touchkio, systemd, service, config ]
 
@@ -90,6 +92,8 @@
     enabled: true
     state: started
     daemon_reload: true
+  become: true
+  become_user: "{{ touchkio_user }}"
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ touchkio_user_uid }}"
   tags: [ touchkio, systemd, service ]

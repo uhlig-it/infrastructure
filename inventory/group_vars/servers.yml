@@ -1,3 +1,3 @@
 ---
-# Hetzner servers (neon, soda) are reached as root.
-ansible_user: root
+# Hetzner servers (neon, soda) use the fleet-standard admin account.
+ansible_user: suhlig
