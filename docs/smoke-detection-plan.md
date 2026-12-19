@@ -196,4 +196,4 @@ Neither alarm source ever produced `smoke_detector` (or `fire_alarm`): the model
 
 ## Related / out of scope
 
-- The TSL2561 lux sensor moved to `uhlig-it/lux-sensor` (an ESPHome config); `env-sensors` and `host_vars/shop` still carry stale TSL2561 wiring. See `docs/consolidation-plan.md`.
+- The TSL2561 lux sensor moved to `uhlig-it/lux-sensor` (an ESPHome config); the stale TSL2561 wiring in `env-sensors` and `host_vars/shop` was removed on 2026-12-18.

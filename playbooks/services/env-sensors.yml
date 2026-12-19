@@ -22,4 +22,4 @@
             - --location "{{ location }}"
             - "--bind-address {{ ansible_facts['tailscale0']['ipv4']['address'] }}:9103"
             - --verbose
-      tags: [sensor, bme280, tsl2561, systemd, service]
+      tags: [sensor, bme280, systemd, service]
