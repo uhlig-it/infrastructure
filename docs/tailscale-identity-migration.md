@@ -2,7 +2,7 @@
 
 Purpose: move the service fleet from user-owned Tailscale nodes to purpose tags, apply the tailnet policy from this repo, and make CI→`shop` work over Tailscale SSH. Decision record: [`docs/adr/0002-tailscale-identity-and-access.md`](adr/0002-tailscale-identity-and-access.md).
 
-Status: applied on 2026-12-05 (policy applied, `shop` tagged and verified, then the full fleet converged). The phases below remain the procedure for new hosts, re-runs, and rollback. Read the disruption table in the ADR before starting.
+Status: applied on 2026-12-05 (policy applied, `shop` tagged and verified, then the full fleet converged), with the Tailscale SSH follow-up rework completed on 2026-12-19 (admin account `suhlig`, `root`/`pi` policy cleanup, `sshTests`, and explicit `RunSSH` management). The phases below remain the procedure for new hosts, re-runs, and rollback. Open follow-ups are listed under [Follow-ups](#follow-ups).
 
 ## Why `shop` has Tailscale SSH
 
@@ -12,11 +12,15 @@ Status: applied on 2026-12-05 (policy applied, `shop` tagged and verified, then 
 
 | Change | Automation |
 | --- | --- |
-| Tailnet policy (`tagOwners`, `autoApprovers`, `acls`, `ssh`) | `playbooks/fleet/tailscale_policy.yml` |
+| Tailnet policy (`tagOwners`, `autoApprovers`, `acls`, `ssh`, `sshTests`) | `playbooks/fleet/tailscale_policy.yml` |
+| Policy validation (HuJSON and `sshTests`) | `tailscale_api.py validate` in `tailscale_policy.yml`; Tailscale validates `sshTests` when the policy is applied |
 | Device tags (`tailscale_tags` host_vars) | `playbooks/fleet/tailscale_tags.yml` |
-| Enabled subnet routes (`tailscale_routes` host_vars) | `playbooks/fleet/tailscale_tags.yml` |
+| Enabled subnet routes and exit node (`tailscale_routes`, `tailscale_exit_node` host_vars) | `playbooks/fleet/tailscale_tags.yml` |
+| Tailscale SSH enablement (`RunSSH`, `tailscale_run_ssh` host_vars) | `playbooks/fleet/tailscale_ssh.yml` (`tailscale set --ssh`, leaving routes and accept-routes untouched) |
 | `pascal`'s `svc:octoprint` re-publish | `playbooks/fleet/tailscale.yml --limit pascal --tags service` |
 | Idempotency | `playbooks/fleet/files/tailscale_api.py` compares desired/current and prints `changed`/`unchanged` |
+
+`tailscale_up_skip: true` in `inventory/group_vars/all/main.yml` means the `artis3n.tailscale` role does not apply `tailscale_args`; use the API playbooks and `tailscale_ssh.yml` instead of encoded flags in `tailscale_args`.
 
 The helper uses the Tailscale API:
 
@@ -26,7 +30,9 @@ The helper uses the Tailscale API:
 
 The policy file is the source of truth. Any manual edit in the admin console is overwritten by the next run.
 
-## Manual work that remains
+## One-time rollout work (historical)
+
+These were the one-time manual steps for the initial 2026-12-05 rollout. They are complete and kept here for re-runs and rollbacks, not as pending work.
 
 1. Create the Tailscale API token and put it in the vault (one-time, below).
 2. Have physical or console access to `shop` while you tag it, in case the subnet route or Tailscale SSH policy needs a correction.
@@ -59,8 +65,9 @@ Everything else is idempotent playbook work.
 
 ### Desired state review
 
-- Policy: `playbooks/fleet/files/tailscale-policy.hujson`
-- Tags/routes: `inventory/host_vars/*` (`tailscale_tags`, `tailscale_routes`)
+- Policy: `playbooks/fleet/files/tailscale-policy.hujson`, including the `sshTests` assertions.
+- Tags/routes/exit node: `inventory/host_vars/*` (`tailscale_tags`, `tailscale_routes`, `tailscale_exit_node`).
+- SSH enablement: `inventory/host_vars/*` (`tailscale_run_ssh`, default `false` in `inventory/group_vars/all/main.yml`), enforced by `playbooks/fleet/tailscale_ssh.yml`.
 - The token lives in the vault; it is never logged.
 
 ## Phase 0: dry run
@@ -89,7 +96,7 @@ If the API rejects the policy, the helper prints the validation error and exits 
 
 ## Phase 2: low-risk tags
 
-These hosts do not run Tailscale SSH, advertise routes, or publish services. Tagging them is identity/ownership only; key-based SSH continues.
+These hosts do not advertise routes or publish services: tagging them is identity/ownership only and key-based SSH continues. `RunSSH` is false on `wordclock`, `ha-kiosk`, `hansahaus`, and `fortcarsta`; offline `pi5` is declared `tailscale_run_ssh: true` and will be enforced by `tailscale_ssh.yml` when it returns.
 
 ```command
 $ ansible-playbook playbooks/fleet/tailscale_tags.yml \
@@ -104,7 +111,7 @@ $ ssh pi5 true && ssh wordclock true && ssh hansahaus true && ssh fortcarsta tru
 $ ssh pi@ha-kiosk true   # if your key is authorized on the kiosk's pi account
 ```
 
-Expected: the devices show `tagged-devices`; key-based SSH works. No Tailscale SSH rules are involved because `RunSSH` is false on all five.
+Expected: the devices show `tagged-devices`; key-based SSH works. No Tailscale SSH rules apply to the four appliances because `RunSSH` is false there; `pi5`'s desired `RunSSH=true` state is verified when the node returns.
 
 ## Phase 3: `pascal` (service approval)
 
@@ -163,22 +170,23 @@ If `ssh shop` fails:
 
 ### CI verification
 
-Re-run the failed mqtt-blink1 deploy job (or wait for the next deploy after the Blink1 is back):
+Application repos deploy through `uhlig-it/infrastructure/.github/workflows/deploy.yml@main`; the Ansible connection must succeed as `suhlig` over Tailscale SSH from the `tag:ci` runner. The original `shop` proof was `mqtt-blink1` run `47549669639`; re-run a deploy job (or push/merge to trigger one) after a policy change:
 
 ```command
-$ gh run rerun 47549669639 --repo uhlig-it/mqtt-blink1 --failed
+$ gh run rerun 48995182265 --repo uhlig-it/kehrkraft --job 155780342845
 ```
 
-The important part is that the Ansible connection succeeds as `suhlig` over Tailscale SSH from the `tag:ci` runner. If the Blink1 device is not attached, the playbook still reaches that final service check and fails there; the SSH/policy path is proven by the tasks before it.
+If a job fails at a device-specific final check (for example an attached sensor), the SSH/policy path is proven by the earlier tasks.
 
 ## Phase 5: final verification
 
 ```command
 $ ansible-playbook playbooks/fleet/tailscale_policy.yml
 $ ansible-playbook playbooks/fleet/tailscale_tags.yml
+$ ansible-playbook playbooks/fleet/tailscale_ssh.yml
 ```
 
-Both should report `unchanged` for every host. A second run that still reports `changed` means drift or a policy comparison problem; inspect the helper output before continuing.
+All three should report no changes for every online host (policy/tags print `unchanged`; the SSH playbook leaves `RunSSH` untouched). A second run that still reports changes means drift or a comparison problem; inspect the helper output before continuing.
 
 ```command
 $ tailscale status | grep -E 'shop|pi5|wordclock|ha-kiosk|hansahaus|fortcarsta|pascal'
