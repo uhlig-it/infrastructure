@@ -129,11 +129,22 @@ Rejected. It re-authenticates the node, requires local access and auth keys, and
 - **Static keys:** the CI deploy key remains for key-based hosts and break-glass access. The tag migration removes the need for it on `shop`'s Tailscale SSH path, but does not remove the key itself.
 - **Source of truth:** because the API helper overwrites the policy, any emergency admin-console edit must be folded back into `tailscale-policy.hujson` before the next run.
 
-## 7. Implementation
+## 7. Open follow-ups
+
+These are open issues recorded after the initial rollout; they are not part of the accepted decision. The runbook's [Follow-ups](../tailscale-identity-migration.md#follow-ups) section remains the working checklist.
+
+- **SSH OS accounts:** create `suhlig` on `neon`, `soda`, and `ha-kiosk`. Verify Ansible and CI can log in as `suhlig`, then remove `root` from the `tag:server` admin and CI SSH rules and `pi` from the `tag:appliance` admin rule. Transitional `root` in `tag:ci` → `tag:server` stays until CI uses `suhlig` on every server.
+- **SSH enablement drift:** a live `RunSSH` check on 2026-12-19 found Tailscale SSH enabled on `neon`, `soda`, and `shop`; disabled on `opus`, `wordclock`, `pascal`, `ha-kiosk`, `hansahaus`, and `fortcarsta`; and unverified on offline `thermoking` and `pi5`. Because `tailscale_up_skip: true`, inventory `tailscale_args` are not applied: only `shop` and `thermoking` carry `--ssh`, while `neon` and `soda` run Tailscale SSH without `--ssh` in host vars. Decide which hosts should run Tailscale SSH and manage `RunSSH` explicitly instead of relying on `tailscale_args`.
+- **`sshTests`:** add policy assertions to `tailscale-policy.hujson` once tags and OS accounts are stable. The syntax is `{"src": ..., "dst": [...], "accept": [...], "check": [...], "deny": [...]}` where `src` and `dst` may name users, groups, tags, or hosts (not `*`). Suggested cases: `autogroup:admin` → `tag:server` accepts `suhlig`, `tag:ci` → `tag:server` accepts `suhlig`, and `root`/`pi` are denied on server/appliance destinations after the account cleanup.
+- **Catch-all ACL:** replace the `*:*` network ACL with explicit grants once the tags are stable.
+- **Naming and deploy user:** consider renaming `tag:ci` to `tag:deployer` and a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
+- **Break-glass access:** keep key-based SSH as break-glass until Tailscale SSH is enabled and verified across the fleet.
+
+## 8. Implementation
 
 The rollout, verification and rollback procedure is in [`docs/tailscale-identity-migration.md`](../tailscale-identity-migration.md). Follow-ups that are not part of this decision are recorded there as well.
 
-## 8. References
+## 9. References
 
 - Tailscale SSH, tags, and policy syntax: <https://tailscale.com/kb/1193/tailscale-ssh>, <https://tailscale.com/kb/1068/tags>, <https://tailscale.com/kb/1337/policy-syntax>.
 - Tailscale API: `GET/POST /api/v2/tailnet/{tailnet}/acl`, `POST /api/v2/device/{deviceID}/tags`, `GET/POST /api/v2/device/{deviceID}/routes`.
