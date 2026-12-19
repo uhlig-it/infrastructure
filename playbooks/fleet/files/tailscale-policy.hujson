@@ -111,5 +111,39 @@
 			"target": ["autogroup:members"],
 			"attr":   ["funnel"]
 		}
+	],
+
+	// SSH assertions checked by Tailscale on every policy update. The admin
+	// identity is the concrete suhlig@github login; tag:ci is the ephemeral
+	// deploy runner.
+	"sshTests": [
+		{
+			"src":    "suhlig@github",
+			"dst":    ["tag:server"],
+			"accept": ["suhlig"],
+			"check":  [],
+			"deny":   ["root"]
+		},
+		{
+			"src":    "tag:ci",
+			"dst":    ["tag:server"],
+			"accept": ["suhlig"],
+			"check":  [],
+			"deny":   ["root"]
+		},
+		{
+			"src":    "suhlig@github",
+			"dst":    ["tag:appliance"],
+			"accept": ["suhlig"],
+			"check":  [],
+			"deny":   ["pi"]
+		},
+		{
+			"src":    "tag:ci",
+			"dst":    ["tag:appliance"],
+			"accept": ["suhlig"],
+			"check":  [],
+			"deny":   ["pi"]
+		}
 	]
 }
