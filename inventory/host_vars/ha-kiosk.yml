@@ -1,13 +1,19 @@
 ---
-# The kiosk was set up as the regular `pi` user and its TouchKio config and HA
-# login live there, so it is managed as `pi` rather than the fleet-standard
-# `suhlig` (see inventory/group_vars/raspberry_pi.yml).
-ansible_user: pi
+# SSH and Ansible use the fleet-standard `suhlig` account. The kiosk runtime
+# stays on `pi`: LightDM autologin, labwc and TouchKio's config/HA login live
+# in /home/pi, so do not migrate the kiosk session to suhlig.
+ansible_user: suhlig
 
-# Tailscale identity. The kiosk is managed as pi; the appliance SSH rule allows
-# both suhlig and pi.
+# Tailscale identity. The appliance SSH rule allows both suhlig and pi until
+# pi is dropped; suhlig is the admin login.
 #
 # No --accept-routes: the kiosk is on the home LAN (192.168.10.0/24) that opus
 # advertises, so accepting routes would shadow its connected route. It reaches
 # opus/Home Assistant by LAN address directly.
 tailscale_tags: [tag:appliance]
+
+# The kiosk user is deliberately not the Ansible connection user. See
+# playbooks/machines/ha-kiosk.yml and roles/touchkio.
+touchkio_user: pi
+touchkio_home: /home/pi
+touchkio_user_uid: 1000

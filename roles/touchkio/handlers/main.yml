@@ -4,5 +4,7 @@
     name: "{{ touchkio_service_name }}"
     scope: user
     state: restarted
+  become: true
+  become_user: "{{ touchkio_user }}"
   environment:
     XDG_RUNTIME_DIR: "/run/user/{{ touchkio_user_uid }}"

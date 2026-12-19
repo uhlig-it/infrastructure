@@ -9,7 +9,7 @@ TouchKio ships as a `.deb` per release (`touchkio_<version>_arm64.deb` / `_x64.d
 | Variable | Default | Description |
 | --- | --- | --- |
 | `touchkio_version` | `latest` | Version to install. `latest` follows the newest stable GitHub release; pin a tag (e.g. `1.6.0`) to hold the kiosk on one release. |
-| `touchkio_user` | `{{ ansible_user_id }}` | Login user that runs the graphical kiosk session and owns the user service. |
+| `touchkio_user` | `{{ ansible_user_id }}` | Login user that runs the graphical kiosk session and owns the user service. Override together with `touchkio_home` and `touchkio_user_uid` when the kiosk user differs from the Ansible connection user (`ha-kiosk` uses `pi`, while Ansible connects as `suhlig`). |
 | `touchkio_deb_dir` | `/var/tmp/touchkio` | Staging directory for the downloaded `.deb`. |
 
 `touchkio_arch` is derived from `ansible_facts['architecture']` (`aarch64` → `arm64`, `x86_64` → `x64`).
