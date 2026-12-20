@@ -1,6 +1,6 @@
 # ADR 0004: Scope the shop MQTT bridge and add broker ACLs
 
-- **Status:** Open — decision in principle recorded; the topic allowlist and ACL design are for a follow-up thread
+- **Status:** Superseded by [ADR 0009](0009-signed-alarm-commands.md) — the shop bridge remains broad and the arm/disarm command is protected with challenge-response signatures instead of per-topic ACLs; broker ACLs are deferred unless read isolation becomes a requirement.
 - **Date:** 2026-12-06
 - **Decision owners:** Steffen Uhlig
 - **Related:** [ADR 0003](0003-keypad-pin-entry.md), [`roles/mosquitto`](../../roles/mosquitto), [`roles/mosquitto/templates/mosquitto.conf`](../../roles/mosquitto/templates/mosquitto.conf), [`inventory/host_vars/shop/secrets.yml`](../../inventory/host_vars/shop/secrets.yml) (`mqtt_bridges`), [`playbooks/machines/opus.yml`](../../playbooks/machines/opus.yml), [`playbooks/machines/shop.yml`](../../playbooks/machines/shop.yml), [shop-alarm](https://github.com/uhlig-it/shop-alarm)

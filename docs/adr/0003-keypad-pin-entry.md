@@ -1,6 +1,6 @@
 # ADR 0003: Keypad PIN entry for the workshop alarm
 
-- **Status:** Accepted — implemented; the production reader is deployed to `shop` (2026-12-09) and a publish-only development reader runs on `pi5` with the `home` prefix (2026-12-10); the remaining open questions are future work
+- **Status:** Accepted — implemented; the production reader is deployed to `shop` (2026-12-09) and a publish-only development reader runs on `pi5` with the `home` prefix (2026-12-10); the remaining open questions are future work. The trust-boundary statement is amended by [ADR 0009](0009-signed-alarm-commands.md): PIN verification and signing move to the keypad, and the alarm keeps only the public key.
 - **Date:** 2026-12-06
 - **Decision owners:** Steffen Uhlig
 - **Related:** [shop-alarm](https://github.com/uhlig-it/shop-alarm), [`playbooks/services/shop-alarm.yml`](../../playbooks/services/shop-alarm.yml), [`roles/shop-alarm`](../../roles/shop-alarm), [`roles/mqtt-keypad`](../../roles/mqtt-keypad), [`playbooks/services/keypad.yml`](../../playbooks/services/keypad.yml), [`roles/frigate`](../../roles/frigate), [`inventory/host_vars/pi5/main.yml`](../../inventory/host_vars/pi5/main.yml), [`inventory/host_vars/shop/main.yml`](../../inventory/host_vars/shop/main.yml), [ADR 0004](0004-shop-bridge-topic-scope.md), [ADR 0005](0005-fleet-language-policy.md), [shop-alarm runbook](https://github.com/uhlig-it/shop-alarm/blob/main/docs/runbook.md), [Siri and NFC front ends](https://github.com/uhlig-it/shop-alarm/blob/main/docs/siri-and-nfc.md)
