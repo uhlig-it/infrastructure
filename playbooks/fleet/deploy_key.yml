@@ -1,11 +1,11 @@
 ---
-# Install the CI deploy key on every host so the reusable deploy workflow (and
-# Concourse) can SSH in. The key is the public half of the vault's
-# `github.ssh_key`, kept in `ci_deploy_public_key`; it goes into each host's
-# ansible_user (`suhlig` fleet-wide). Offline hosts are
+# Provision the dedicated `ci-deploy` OS account and authorize the CI deploy key
+# on every managed host so the reusable deploy workflow (and Concourse) can SSH
+# in as `ci-deploy`. The key is the public half of the vault's `github.ssh_key`,
+# kept in `ci_deploy_public_key`. Offline hosts and the unmanaged group are
 # skipped rather than failing the run. See infrastructure/README.md, "SSH access".
-- name: Authorize the CI deploy key
-  hosts: all
+- name: Provision the CI deploy user and authorize its key
+  hosts: all:!unmanaged
   gather_facts: false
   become: true
   ignore_unreachable: true

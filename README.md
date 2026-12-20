@@ -11,7 +11,7 @@ Every app repo that calls the reusable deploy workflow must define three secrets
 | Secret | What it is | How to get it |
 | --- | --- | --- |
 | `vault_password` | The ansible-vault password | The password for `$ANSIBLE_VAULT_PASSWORD_FILE` |
-| `ts_oauth_client_id` | Tailscale OAuth client ID | An OAuth client with the `auth_keys` scope and `tag:ci` (admin console → Trust credentials); see the `CI identity` note in `docs/consolidation-plan.md` |
+| `ts_oauth_client_id` | Tailscale OAuth client ID | An OAuth client with the `auth_keys` scope and `tag:deployer` (admin console → Trust credentials); see the `CI identity` note in `docs/consolidation-plan.md` |
 | `ts_oauth_secret` | Tailscale OAuth client secret | Shown once, when that OAuth client is created |
 
 ```command
@@ -20,7 +20,7 @@ $ gh secret set ts_oauth_client_id --org uhlig-it --visibility selected --repos 
 $ gh secret set ts_oauth_secret    --org uhlig-it --visibility selected --repos <repos>
 ```
 
-The two Tailscale secrets let the runner join the tailnet as an ephemeral `tag:ci` node, so it can resolve the MagicDNS names (`opus`, `shop`, …) used in the inventory; those names only resolve inside the tailnet. An OAuth client is used instead of an auth key because auth keys expire (at most every 90 days) while the OAuth client secret does not.
+The two Tailscale secrets let the runner join the tailnet as an ephemeral `tag:deployer` node, so it can resolve the MagicDNS names (`opus`, `shop`, …) used in the inventory; those names only resolve inside the tailnet. An OAuth client is used instead of an auth key because auth keys expire (at most every 90 days) while the OAuth client secret does not.
 
 This repo is public, so the workflow can check it out from the calling repo with the default `GITHUB_TOKEN` — no extra token is needed. (A reusable workflow in a *private* repo cannot be called from another repo at all, which is why this one is public.)
 
@@ -85,7 +85,7 @@ The `vault_tailscale_api_token` secret is separate: the Tailscale API playbooks 
 How Ansible reaches the hosts depends on where it runs:
 
 - **From your workstation:** nothing to configure. Ansible uses your SSH agent and `~/.ssh/config`, exactly as `ssh <host>` would. No key is stored in this repo.
-- **From GitHub Actions:** the runner joins the tailnet (an ephemeral `tag:ci` node; see [Required CI secrets](#required-ci-secrets)), then decrypts the vault and writes `github.ssh_key` to `~/.ssh/id_rsa`. The app repos pass the secrets through with `secrets: inherit`.
+- **From GitHub Actions:** the runner joins the tailnet (an ephemeral `tag:deployer` node; see [Required CI secrets](#required-ci-secrets)), then decrypts the vault and writes `github.ssh_key` to `~/.ssh/id_rsa`. The deploy workflow runs Ansible with `-e ansible_user=ci-deploy`; on `tag:server` hosts Tailscale SSH admits the `tag:deployer` identity as `ci-deploy`, and appliances use key-based SSH with the same key. The app repos pass the secrets through with `secrets: inherit`.
 - **From Concourse:** the pipelines pass `((github.ssh_key))` from the vault to `lib/tasks/ssh/identity.yml`, which writes it to `ssh-config/id`.
 
-It is the same key everywhere: one deploy key whose public half is installed into each host's `authorized_keys` by `playbooks/fleet/deploy_key.yml`, for the host's `ansible_user` (`suhlig` fleet-wide), from the `ci_deploy_public_key` variable. The private half is stored in the vault as `github.ssh_key` and is also used to clone the repos — a dedicated deploy key would be cleaner, but the material is identical, which is why a workstation deploy needs no extra setup.
+`playbooks/fleet/deploy_key.yml` provisions the dedicated `ci-deploy` OS account on every managed host (passwordless sudo, `/bin/bash`) and installs the public half of the vault's `github.ssh_key` (`ci_deploy_public_key`) into its `authorized_keys`. The private half is stored in the vault as `github.ssh_key` and is also used to clone the repos — a dedicated deploy key would be cleaner, but the material is identical, which is why a workstation deploy needs no extra setup. The previous copy of that key in `suhlig`'s `authorized_keys` remains until static-key break-glass retirement.

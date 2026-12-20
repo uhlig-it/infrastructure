@@ -2,7 +2,7 @@
 
 Purpose: move the service fleet from user-owned Tailscale nodes to purpose tags, apply the tailnet policy from this repo, and make CI→`shop` work over Tailscale SSH. Decision record: [`docs/adr/0002-tailscale-identity-and-access.md`](adr/0002-tailscale-identity-and-access.md).
 
-Status: applied on 2026-12-05 (policy applied, `shop` tagged and verified, then the full fleet converged), with the Tailscale SSH follow-up rework completed on 2026-12-19 (admin account `suhlig`, `root`/`pi` policy cleanup, `sshTests`, and explicit `RunSSH` management). The phases below remain the procedure for new hosts, re-runs, and rollback. Open follow-ups are listed under [Follow-ups](#follow-ups).
+Status: applied on 2026-12-05 (policy applied, `shop` tagged and verified, then the full fleet converged), with the Tailscale SSH follow-up rework completed on 2026-12-19 (admin account `suhlig`, `root`/`pi` policy cleanup, `sshTests`, and explicit `RunSSH` management) and the CI deployer identity separated on 2026-12-20 (`tag:ci` renamed to `tag:deployer`, dedicated `ci-deploy` OS account). The phases below remain the procedure for new hosts, re-runs, and rollback. Open follow-ups are listed under [Follow-ups](#follow-ups).
 
 ## Why `shop` has Tailscale SSH
 
@@ -36,7 +36,7 @@ These were the one-time manual steps for the initial 2026-12-05 rollout. They ar
 
 1. Create the Tailscale API token and put it in the vault (one-time, below).
 2. Have physical or console access to `shop` while you tag it, in case the subnet route or Tailscale SSH policy needs a correction.
-3. Re-run the CI deploy to `shop` to prove the `tag:ci` path end-to-end.
+3. Re-run the CI deploy to `shop` to prove the `tag:deployer` path end-to-end.
 4. If `svc:octoprint` does not auto-approve after the tag move, clear and re-publish it (commands below).
 
 Everything else is idempotent playbook work.
@@ -90,7 +90,7 @@ Expected: `unchanged`/`would-change` from the helper, no changes on the hosts. I
 $ ansible-playbook playbooks/fleet/tailscale_policy.yml
 ```
 
-This adds `tag:appliance`, `tag:subnet-router`, and `tag:exit-node`; adds the route/exit-node auto-approvers; adds `tag:appliance` to `svc:octoprint`; and adds the admin/CI tag SSH rules. It does not move any device yet.
+This adds `tag:appliance`, `tag:subnet-router`, `tag:exit-node`, and `tag:deployer`; adds the route/exit-node auto-approvers; adds `tag:appliance` to `svc:octoprint`; and adds the admin/deployer tag SSH rules. It does not move any device yet.
 
 If the API rejects the policy, the helper prints the validation error and exits non-zero. Fix the file and rerun; no device state changed.
 
@@ -165,12 +165,12 @@ Expected:
 If `ssh shop` fails:
 
 - Try the key-based LAN fallback: `ssh suhlig@192.168.1.2` (needs the route).
-- Check the policy's `tag:ci`/`autogroup:admin` → `tag:server` rules and `users`. Re-apply the policy.
+- Check the policy's `tag:deployer`/`autogroup:admin` → `tag:server` rules and `users`. Re-apply the policy.
 - If the route is missing, approve it in the admin console (Machines → shop → route `192.168.1.0/24`) and re-check. If the route is no longer advertised, the local `--advertise-routes` setting was lost; restore it with `sudo tailscale set --advertise-routes=192.168.1.0/24` on `shop`.
 
 ### CI verification
 
-Application repos deploy through `uhlig-it/infrastructure/.github/workflows/deploy.yml@main`; the Ansible connection must succeed as `suhlig` over Tailscale SSH from the `tag:ci` runner. The original `shop` proof was `mqtt-blink1` run `47549669639`; re-run a deploy job (or push/merge to trigger one) after a policy change:
+Application repos deploy through `uhlig-it/infrastructure/.github/workflows/deploy.yml@main`; the Ansible connection must succeed as `ci-deploy` over Tailscale SSH from the `tag:deployer` runner. The original `shop` proof was `mqtt-blink1` run `47549669639`; re-run a deploy job (or push/merge to trigger one) after a policy change:
 
 ```command
 $ gh run rerun 48995182265 --repo uhlig-it/kehrkraft --job 155780342845
@@ -257,7 +257,7 @@ The pattern generalizes to other dated secrets: record the issued date, check th
 
 On 2026-12-19 the admin account was standardized ahead of dropping `root` and `pi` from the SSH policy. `suhlig` already existed on `neon` (UID 14501, zsh, home present, no keys or sudo) and `soda` (UID 1000, zsh, admin keys, sudoers); it did not exist on `ha-kiosk` (created as UID 1001; the kiosk runtime uses `pi` at UID 1000, which stays).
 
-The account method mirrors `suhlig.foundation.local_user`: `suhlig` with zsh, membership in the `sudo` group, passwordless sudo via `/etc/sudoers.d/suhlig` (`suhlig ALL=(ALL) NOPASSWD: ALL`, mode 0440, checked with `visudo -cf`), and SSH keys copied from the host's existing admin account (`root` on `neon`, `pi` on `ha-kiosk`), then the CI deploy key confirmed with `playbooks/fleet/deploy_key.yml` run as `suhlig`.
+The account method mirrors `suhlig.foundation.local_user`: `suhlig` with zsh, membership in the `sudo` group, passwordless sudo via `/etc/sudoers.d/suhlig` (`suhlig ALL=(ALL) NOPASSWD: ALL`, mode 0440, checked with `visudo -cf`), and SSH keys copied from the host's existing admin account (`root` on `neon`, `pi` on `ha-kiosk`), then the CI deploy account provisioned with `playbooks/fleet/deploy_key.yml` run as `suhlig`.
 
 ```command
 # neon (as root): accounts already existed; add keys and sudo
@@ -268,11 +268,13 @@ $ printf '%s\n' 'suhlig ALL=(ALL) NOPASSWD: ALL' | ssh root@neon 'tee /etc/sudoe
 $ ssh pi@ha-kiosk 'sudo useradd --create-home --shell /usr/bin/zsh suhlig && sudo usermod -aG sudo suhlig && sudo install -d -m 700 -o suhlig -g suhlig /home/suhlig/.ssh && sudo install -m 600 -o suhlig -g suhlig /home/pi/.ssh/authorized_keys /home/suhlig/.ssh/authorized_keys'
 $ printf '%s\n' 'suhlig ALL=(ALL) NOPASSWD: ALL' | ssh pi@ha-kiosk 'sudo tee /etc/sudoers.d/suhlig >/dev/null && sudo chown root:root /etc/sudoers.d/suhlig && sudo chmod 0440 /etc/sudoers.d/suhlig && sudo visudo -cf /etc/sudoers.d/suhlig'
 
-# soda: suhlig already had keys and sudo; install the CI key as suhlig
+# soda: suhlig already had keys and sudo; provision the CI deploy account
 $ ansible-playbook playbooks/fleet/deploy_key.yml --limit 'neon,soda,ha-kiosk' -e ansible_user=suhlig
 ```
 
 Verified on 2026-12-19: `sudo -n true` succeeds as `suhlig` on all three; `ssh suhlig@neon` and `ssh suhlig@soda` authenticate via Tailscale SSH (`Remote protocol version 2.0, remote software version Tailscale`), `ssh suhlig@ha-kiosk` authenticates with the public key (`RunSSH` is still false there); `root` on `neon` and `pi` on `ha-kiosk` remain usable, and the `lightdm`/`labwc`/`touchkio` kiosk processes still run as `pi`. Inventory `ansible_user` is now `suhlig` for `neon`, `soda`, `ha-kiosk`, and every `tag:server` host; `ha-kiosk` pins `touchkio_user`/`touchkio_home`/`touchkio_user_uid` to `pi`/`/home/pi`/`1000` so the kiosk session stays on `pi`. Afterward, the SSH policy removed `root`/`pi` (PR #26), real CI deploys to `neon`, `shop`, and `opus` succeeded as `suhlig` (including `kehrkraft` after the policy change), `sshTests` were added (PR #27), and `RunSSH` is managed by `tailscale_run_ssh` through `playbooks/fleet/tailscale_ssh.yml` (PR #28). `soda` passed the reboot re-test; personal and server-to-server `root` entries remain as separate break-glass decisions.
+
+On 2026-12-20 the CI identity was separated from the human admin account: `tag:ci` became `tag:deployer`, and `playbooks/fleet/deploy_key.yml` provisions a dedicated `ci-deploy` OS user (shell `/bin/bash`, passwordless sudo via `/etc/sudoers.d/ci-deploy`, CI deploy key in its `authorized_keys`). The reusable deploy workflow joins with `tags: tag:deployer` and runs Ansible with `-e ansible_user=ci-deploy`; the Tailscale policy admits `tag:deployer` to `tag:server` and `tag:appliance` as `ci-deploy`, and `sshTests` deny `root`/`suhlig`/`pi` as appropriate. The OAuth client in the Tailscale admin console must carry `tag:deployer`; the previous `suhlig` copy of the deploy key remains for break-glass until retirement. Offline `pi5` and `thermoking` get `ci-deploy` when `playbooks/fleet/deploy_key.yml` next reaches them.
 
 ## Follow-ups
 
@@ -284,10 +286,13 @@ Completed 2026-12-19:
 - [x] Add `sshTests` for admin/CI access as `suhlig` and `root`/`pi` denials; Tailscale accepted the policy.
 - [x] Manage `RunSSH` explicitly with `tailscale_run_ssh` and `playbooks/fleet/tailscale_ssh.yml`; enabled on `tag:server` hosts (`neon`, `soda`, `opus`, `shop`, desired-on offline `pi5`) and disabled on `tag:appliance` hosts, with `soda` reboot re-tested.
 
+Completed 2026-12-20:
+
+- [x] Renamed `tag:ci` to `tag:deployer` in the policy, workflow, and docs, and updated the OAuth client tag.
+- [x] Added the dedicated `ci-deploy` OS user, installed its sudoers file and CI deploy key on all reachable hosts, and switched the reusable deploy workflow to run Ansible as `ci-deploy`.
+
 Remaining:
 
 - [ ] Replace the catch-all `*:*` ACL with explicit grants once the tags are stable.
 - [ ] Verify and enforce the declared state when offline `pi5` (`RunSSH=true`) and `thermoking` (`RunSSH=false`) return; note the appliances intentionally stay on key-based SSH for now.
-- [ ] Consider renaming `tag:ci` to `tag:deployer`; the name is a convention and `tag:ci` is source-only.
-- [ ] Consider a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
 - [ ] Decide when to retire key-based SSH break-glass and the remaining static deploy/authorized keys, including the personal `autogroup:self` `root` and server-to-server `root` rules.

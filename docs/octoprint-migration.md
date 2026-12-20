@@ -16,7 +16,7 @@ These come back from Ansible alone; nothing to copy off the old card.
 | go2rtc + static ffmpeg + config + systemd unit | `roles/go2rtc` + `inventory/host_vars/pascal.yml` | **Flash the 32-bit armhf OctoPi 1.1.0 image**; `go2rtc_ffmpeg_url` in host_vars is the armhf static build. If you choose arm64, update that URL to the arm64 static build first. |
 | shop-health probe script, service and timer | `roles/shop-health` via `playbooks/machines/pascal.yml` | Needs `ping`; verify `shop_health{mode="lan"}` after a minute. |
 | node_exporter, mountinfo_metric, `node-exp` user, `/var/lib/node_exporter` | `playbooks/fleet/metrics.yml` (`nodeexporters` group) | Run with `--limit pascal`; needs the vault's `node_exporter_password`. |
-| CI deploy key in `suhlig`'s `authorized_keys` | `playbooks/fleet/deploy_key.yml` | Run with `--limit pascal` after first boot. |
+| CI deploy account `ci-deploy` and its key in `authorized_keys` | `playbooks/fleet/deploy_key.yml` | Run with `--limit pascal` after first boot. |
 | Tailscale package install | `playbooks/fleet/tailscale.yml` | `tailscale_up_skip: true` fleet-wide, so this does **not** run `tailscale up`. |
 | Tailscale tags and `svc:octoprint` publish | `playbooks/fleet/tailscale_tags.yml`, `playbooks/fleet/tailscale.yml --tags service` | Tags applied via API by hostname; service auto-approved for `tag:appliance`. |
 | go2rtc stream, metrics scrape targets, Frigate `printer` source | Repo config (`host_vars/opus`, `roles/victoriametrics`) | Use `pascal.tailnet-204f.ts.net` / `pascal:9100`; no change needed if the node name stays `pascal`. |

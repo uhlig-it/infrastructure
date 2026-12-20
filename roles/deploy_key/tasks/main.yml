@@ -1,9 +1,27 @@
 ---
-# Install the CI deploy key (the public half of the vault's `github.ssh_key`,
-# held in `ci_deploy_public_key`) so the reusable deploy workflow and Concourse
-# can SSH in as the host's ansible_user. Public keys are not secret. The module
-# also rewrites an existing entry whose comment differs, so this is idempotent
-# and self-correcting.
+# Provision the dedicated CI deploy account and install the CI deploy key (the
+# public half of the vault's `github.ssh_key`, held in `ci_deploy_public_key`)
+# so the reusable deploy workflow and Concourse can SSH in. The account gets
+# passwordless sudo because service deploys use become. Public keys are not
+# secret. The module also rewrites an existing key entry whose comment differs,
+# so this is idempotent and self-correcting.
+- name: The CI deploy user exists
+  ansible.builtin.user:
+    name: "{{ deploy_key_user }}"
+    shell: /bin/bash
+    create_home: true
+    password_lock: true
+    state: present
+
+- name: The CI deploy user has passwordless sudo
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ deploy_key_user }}"
+    content: "{{ deploy_key_user }} ALL=(ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
 - name: The CI deploy key is authorized
   ansible.posix.authorized_key:
     user: "{{ deploy_key_user }}"

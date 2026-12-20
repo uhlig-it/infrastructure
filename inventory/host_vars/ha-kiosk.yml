@@ -4,8 +4,9 @@
 # in /home/pi, so do not migrate the kiosk session to suhlig.
 ansible_user: suhlig
 
-# Tailscale identity. The appliance SSH rule allows both suhlig and pi until
-# pi is dropped; suhlig is the admin login.
+# Tailscale identity. The appliance SSH rule allows suhlig as the admin login
+# (and ci-deploy for CI); RunSSH is false on appliances, so key-based SSH is
+# used in practice.
 #
 # No --accept-routes: the kiosk is on the home LAN (192.168.10.0/24) that opus
 # advertises, so accepting routes would shadow its connected route. It reaches

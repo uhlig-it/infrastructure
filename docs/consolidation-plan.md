@@ -153,23 +153,17 @@ Full list from `tailscale status` on this machine, mapped to the plan.
 
 The deploy workflow has to join the tailnet to reach the fleet, because the inventory addresses hosts by MagicDNS name and those names only resolve inside the tailnet. It authenticates with an **OAuth client**, not a static auth key: auth keys are capped at a 90-day lifetime, while the OAuth client's secret does not expire, and its nodes are tag-owned instead of being tied to a human identity.
 
-One-time tailnet setup (admin console → **Access controls** and **Trust credentials**):
+The current setup (renamed from `tag:ci` on 2026-12-20) is:
 
-1. A `tag:ci` in `tagOwners`. **Add** it to the existing policy — don't replace the file, or the fleet's own tags would be lost:
+1. `tag:deployer` is in `tailscale-policy.hujson` under `tagOwners`, with SSH rules from `tag:deployer` to `tag:server` and `tag:appliance` as `ci-deploy`. Apply it with `playbooks/fleet/tailscale_policy.yml`; the repo file is the source of truth. No `acls` entry is needed while the tailnet keeps its default catch-all (`src: ["*"]` → `dst: ["*:*"]`). If the catch-all is ever replaced with specific rules, add `{ "action": "accept", "src": ["tag:deployer"], "dst": ["*:22"] }` so CI can still SSH to the fleet.
 
-   ```json
-   "tagOwners": { "tag:ci": ["autogroup:admin"] }
-   ```
+   **Tailscale SSH is a separate policy.** `tag:server` hosts on `RunSSH` authenticate the `tag:deployer` identity as `ci-deploy`; appliances keep key-based SSH with the same account and key. The `sshTests` in the policy assert those accepts and deny `root`, `suhlig`, and `pi` where they should not be allowed.
 
-   No `acls` entry is needed while this tailnet keeps its default catch-all (`src: ["*"]` → `dst: ["*:*"]`), because that rule already matches the CI nodes. If the catch-all is ever replaced with specific rules, add `{ "action": "accept", "src": ["tag:ci"], "dst": ["*:22"] }` so CI can still SSH to the fleet.
+   Security note: under a catch-all, `tag:deployer` nodes can reach the whole tailnet, so the tag does not confine CI to SSH — it only keeps CI nodes from carrying a user identity and makes them revocable via the OAuth client. Confining them for real requires replacing the catch-all (and re-granting every other node explicitly).
 
-   **Tailscale SSH is a separate policy.** `soda` and `neon` run `tailscale up --ssh`, so the `ssh` section of the ACL must also admit `tag:ci`; the `acls` catch-all does not cover it. A deploy that touches `soda` (the shop-alarm dashboard play) otherwise fails with `tailnet policy does not permit you to SSH to this node`. Add `soda` to the existing `tag:ci` SSH rule's `dst` (or add `{ "action": "accept", "src": ["tag:ci"], "dst": ["tag:server"], "users": ["root"] }`). `opus` uses key-based SSH and needs no such rule.
+2. An OAuth client with the writable `auth_keys` scope and `tag:deployer`. In the console's grouped scope picker this is **Keys → Auth keys**, read + write; leave the other sections (General, Devices, Logging, Settings) off, and in particular do not grant `all`. A leaked secret can then only mint `tag:deployer` nodes, not arbitrary ones.
 
-   Security note: under a catch-all, `tag:ci` nodes can reach the whole tailnet, so the tag does not confine CI to SSH — it only keeps CI nodes from carrying a user identity and makes them revocable via the OAuth client. Confining them for real requires replacing the catch-all (and re-granting every other node explicitly).
-
-2. An OAuth client with the writable `auth_keys` scope and `tag:ci`. In the console's grouped scope picker this is **Keys → Auth keys**, read + write; leave the other sections (General, Devices, Logging, Settings) off, and in particular do not grant `all`. A leaked secret can then only mint `tag:ci` nodes, not arbitrary ones.
-
-The client ID and secret become the `ts_oauth_client_id` / `ts_oauth_secret` secrets (see the README's "Required CI secrets"). `tailscale/github-action` marks each CI node ephemeral and preapproved, so no manual approval is needed and no stale nodes accumulate.
+The client ID and secret become the `ts_oauth_client_id` / `ts_oauth_secret` secrets (see the README's "Required CI secrets"). `tailscale/github-action` marks each CI node ephemeral and preapproved, so no manual approval is needed and no stale nodes accumulate. The deploy workflow runs Ansible with `-e ansible_user=ci-deploy`; `playbooks/fleet/deploy_key.yml` is what creates that OS account and installs its key on the fleet.
 
 ## Proposed target structure
 
