@@ -1,6 +1,6 @@
 # ADR 0002: Tailscale identity, tags, and CI access
 
-Status: Accepted, 2026-12-05. The rollout procedure lives in [`docs/tailscale-identity-migration.md`](../tailscale-identity-migration.md).
+Status: Accepted, 2026-12-05. The rollout procedure lives in [`docs/tailscale-identity-migration.md`](../tailscale-identity-migration.md). Amendment (2026-12-20): the ephemeral deploy tag was renamed `tag:ci` → `tag:deployer`, and CI now logs in as the dedicated `ci-deploy` OS user instead of `suhlig`; see §7.
 
 ## 1. Context
 
@@ -109,7 +109,7 @@ Rejected. Drift is invisible and untested. The repo is the source of truth, and 
 
 Rejected. It re-authenticates the node, requires local access and auth keys, and can drop sessions. The control-plane tag API does not re-authenticate and is idempotent.
 
-## 5. Consequences
+## 3. Consequences
 
 - **Identity:** the tagged hosts switch from `suhlig@` to `tagged-devices` in the Tailscale status/admin console. The OS user, SSH keys, installed services, Tailscale IP, and subnet advertisement do not change.
 - **Rules:** `autogroup:self` stops matching the tagged hosts. Admin and CI access use the tag rules. Key-based SSH on hosts without `--ssh` continues unchanged.
@@ -118,7 +118,7 @@ Rejected. It re-authenticates the node, requires local access and auth keys, and
 - **Automation:** the tailnet policy is now a repo artifact; the API token is a new secret and must be rotated before its 90-day expiry. The helper is the only code path that writes the policy, tags, and routes.
 - **Full-site runs:** `playbooks/site.yml` now includes the two API playbooks, so a full run requires `vault_tailscale_api_token` and fails at the assert without it. Service deploys (`playbooks/services/*.yml`) and `--limit` runs do not reach the `hosts: localhost` API plays and are unaffected.
 - **`tailscale_up_skip`:** the Ansible role still does not apply tags; the API playbooks do. If the skip is ever removed, the role will use the same `tailscale_tags` values.
-- **Transition:** `tag:ci` → `tag:server` allows both `root` and `suhlig` until the Hetzner hosts are standardized on `suhlig`. The target is a single `suhlig` user.
+- **Transition:** completed 2026-12-19; the ephemeral deploy tag was later renamed `tag:ci` → `tag:deployer` on 2026-12-20 and CI now deploys as the dedicated `ci-deploy` OS account instead of `suhlig` (see §7).
 
 ## 6. Security properties and risks
 
@@ -126,7 +126,7 @@ Rejected. It re-authenticates the node, requires local access and auth keys, and
 - **Tailscale best practice:** tags for non-human service devices; tagged→tagged SSH for CI; explicit `users`; no `autogroup:nonroot` on tag destinations. The policy follows that model.
 - **Catch-all ACL:** the `*:*` network ACL remains. It is broader than least privilege and is the main remaining policy risk. Tightening it is a separate change; the public-listener audit ([`investigations/public-listeners-2026-12.md`](../../investigations/public-listeners-2026-12.md)) tracks the current exposed listeners.
 - **Token:** `vault_tailscale_api_token` can write the policy, tags, and routes. It must be treated as a high-value secret, scoped if the plan allows, and rotated. The helper never logs it.
-- **Static keys:** the CI deploy key remains for key-based hosts and break-glass access. The tag migration removes the need for it on `shop`'s Tailscale SSH path, but does not remove the key itself.
+- **Static keys:** the CI deploy key is now authorized for the dedicated `ci-deploy` account; its older copy in `suhlig`'s `authorized_keys` remains for key-based hosts and break-glass access until retirement. The tag migration removes the need for it on `shop`'s Tailscale SSH path, but does not remove the key itself.
 - **Source of truth:** because the API helper overwrites the policy, any emergency admin-console edit must be folded back into `tailscale-policy.hujson` before the next run.
 
 ## 7. Follow-ups
@@ -139,12 +139,15 @@ Completed 2026-12-19:
 - [x] **SSH enablement drift:** `tailscale_run_ssh` (default false) now declares the desired `RunSSH` state, and `playbooks/fleet/tailscale_ssh.yml` enforces it with `tailscale set --ssh` without touching routes, exit-node, or accept-routes. It is true for all `tag:server` hosts (`neon`, `soda`, `opus`, `shop`, and desired-on offline `pi5`) and false for `tag:appliance` hosts (`pascal`, `hansahaus`, `fortcarsta`, `wordclock`, `ha-kiosk`, and desired-off offline `thermoking`). `soda` passed the reboot re-test.
 - [x] **`sshTests`:** policy assertions were added for admin and CI access to `tag:server` and `tag:appliance` as `suhlig`, with `root`/`pi` denials, and Tailscale accepted them.
 
+Completed 2026-12-20:
+
+- [x] **Deployer identity:** renamed `tag:ci` to `tag:deployer` in the policy, workflow, and docs; `playbooks/fleet/deploy_key.yml` provisions the dedicated `ci-deploy` OS account (passwordless sudo and the CI deploy key), and the reusable deploy workflow runs Ansible as `ci-deploy`. `sshTests` now assert `tag:deployer` accepts `ci-deploy` and denies `root`/`suhlig` on servers and `pi`/`suhlig` on appliances.
+
 Remaining:
 
 - [ ] **Catch-all ACL:** replace the `*:*` network ACL with explicit grants once the tags are stable.
 - [ ] **Hosts left on key-based SSH:** the `tag:appliance` hosts deliberately keep `RunSSH=false` and key-based SSH for now; verify and enforce the declared state when offline `pi5` and `thermoking` return. The personal `autogroup:self` `root` and server-to-server `root` entries also remain.
-- [ ] **Naming and deploy user:** consider renaming `tag:ci` to `tag:deployer` and a dedicated `ci-deploy` OS user instead of `suhlig` for CI.
-- [ ] **Break-glass access:** decide when to retire key-based SSH break-glass and the remaining static deploy/authorized keys; keep them until that retirement is deliberately approved.
+- [ ] **Break-glass access:** decide when to retire key-based SSH break-glass and the remaining static deploy/authorized keys; keep them until that retirement is deliberately approved. The previous CI deploy key copy in `suhlig`'s `authorized_keys` remains until then.
 
 ## 8. Implementation
 

@@ -9,11 +9,11 @@
 //   tag:appliance      fixed-purpose device, managed as a unit
 //   tag:subnet-router  advertises a subnet route
 //   tag:exit-node      advertises itself as an exit node
-//   tag:ci             ephemeral CI deploy runner (source-only; never a dst)
+//   tag:deployer       ephemeral CI deploy runner (source-only; never a dst)
 //
 // Reachability is a rule property: src selects who, dst selects where. A host
 // is not "reachable by CI" because it carries a tag; it is reachable because a
-// rule names tag:ci as the source.
+// rule names tag:deployer as the source.
 
 {
 	"tagOwners": {
@@ -21,7 +21,7 @@
 		"tag:appliance":     ["autogroup:admin"],
 		"tag:subnet-router": ["autogroup:admin"],
 		"tag:exit-node":     ["autogroup:admin"],
-		"tag:ci":            ["autogroup:admin"]
+		"tag:deployer":      ["autogroup:admin"]
 	},
 
 	"autoApprovers": {
@@ -82,12 +82,12 @@
 			"users":  ["root"]
 		},
 
-		// CI deploys, now exclusively as suhlig.
+		// CI deploys run as the dedicated ci-deploy OS account.
 		{
 			"action": "accept",
-			"src":    ["tag:ci"],
+			"src":    ["tag:deployer"],
 			"dst":    ["tag:server"],
-			"users":  ["suhlig"]
+			"users":  ["ci-deploy"]
 		},
 
 		// Appliance access is future-facing: no appliance runs Tailscale SSH
@@ -100,9 +100,9 @@
 		},
 		{
 			"action": "accept",
-			"src":    ["tag:ci"],
+			"src":    ["tag:deployer"],
 			"dst":    ["tag:appliance"],
-			"users":  ["suhlig"]
+			"users":  ["ci-deploy"]
 		}
 	],
 
@@ -114,8 +114,8 @@
 	],
 
 	// SSH assertions checked by Tailscale on every policy update. The admin
-	// identity is the concrete suhlig@github login; tag:ci is the ephemeral
-	// deploy runner.
+	// identity is the concrete suhlig@github login; tag:deployer is the
+	// ephemeral deploy runner, which logs in as ci-deploy.
 	"sshTests": [
 		{
 			"src":    "suhlig@github",
@@ -125,11 +125,11 @@
 			"deny":   ["root"]
 		},
 		{
-			"src":    "tag:ci",
+			"src":    "tag:deployer",
 			"dst":    ["tag:server"],
-			"accept": ["suhlig"],
+			"accept": ["ci-deploy"],
 			"check":  [],
-			"deny":   ["root"]
+			"deny":   ["root", "suhlig"]
 		},
 		{
 			"src":    "suhlig@github",
@@ -139,11 +139,11 @@
 			"deny":   ["pi"]
 		},
 		{
-			"src":    "tag:ci",
+			"src":    "tag:deployer",
 			"dst":    ["tag:appliance"],
-			"accept": ["suhlig"],
+			"accept": ["ci-deploy"],
 			"check":  [],
-			"deny":   ["pi"]
+			"deny":   ["pi", "suhlig"]
 		}
 	]
 }
