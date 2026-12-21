@@ -100,6 +100,7 @@ Do not implement the fleet-wide default-deny ACL program from ADR 0004 for now. 
 - [ADR 0006: Keypad commands without a PIN while disarmed](0006-keypad-commands-while-disarmed.md)
 - [mqtt-keypad](https://github.com/uhlig-it/mqtt-keypad)
 - [shop-alarm](https://github.com/uhlig-it/shop-alarm)
+- [Rollout and operations runbook](../signed-alarm-commands.md)
 - [W3C Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/)
 - [RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA)](https://www.rfc-editor.org/rfc/rfc8032)
 - [RFC 5054: Using SRP for TLS Authentication](https://www.rfc-editor.org/rfc/rfc5054)
