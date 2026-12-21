@@ -94,6 +94,15 @@
   become: false
   tags: [ keypad, binary, path ]
 
+- name: Keypair and PIN verifier directory exists
+  ansible.builtin.file:
+    path: "{{ mqtt_keypad_key_file | dirname }}"
+    state: directory
+    owner: keypad
+    group: keypad
+    mode: "0700"
+  tags: [ keypad, config, keys ]
+
 - name: The keypad reader service is installed
   ansible.builtin.include_role:
     name: uhlig-it.simple_systemd_service
@@ -120,6 +129,15 @@
         KEYPAD_ACTION: "{{ mqtt_keypad_action }}"
         KEYPAD_DEVICE: "{{ inventory_hostname }}"
         KEYPAD_RETRY_INTERVAL: "{{ mqtt_keypad_retry_interval }}"
+        KEYPAD_KEY_ID: "{{ mqtt_keypad_key_id }}"
+        KEYPAD_KEY_FILE: "{{ mqtt_keypad_key_file }}"
+        KEYPAD_PIN_FILE: "{{ mqtt_keypad_pin_file }}"
+        KEYPAD_PIN: "{{ mqtt_keypad_pin }}"
+        KEYPAD_LOCKOUT_AFTER: "{{ mqtt_keypad_lockout_after | string }}"
+        KEYPAD_LOCKOUT: "{{ mqtt_keypad_lockout }}"
+        KEYPAD_LOCKOUT_HARD_AFTER: "{{ mqtt_keypad_lockout_hard_after | string }}"
+        KEYPAD_LOCKOUT_HARD: "{{ mqtt_keypad_lockout_hard }}"
+        KEYPAD_CHALLENGE_TIMEOUT: "{{ mqtt_keypad_challenge_timeout }}"
     systemd:
       restart: always
       restart_sec: 5s

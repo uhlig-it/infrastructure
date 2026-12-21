@@ -8,10 +8,10 @@
 # Usage:
 #   scripts/read-home-keypad.sh
 #       Show the retained home/keypad/available message.
-#   scripts/read-home-keypad.sh home/keypad/input
-#       Watch keypad attempts. This prints the submitted PIN.
-#   scripts/read-home-keypad.sh 'home/keypad/#' home/alarm/state
-#       Watch every home keypad topic and the (currently unused) alarm state.
+#   scripts/read-home-keypad.sh home/alarm/challenge/request home/alarm/proof
+#       Watch the signed-command traffic (ADR 0009); the proof carries no PIN.
+#   scripts/read-home-keypad.sh 'home/#'
+#       Watch every home topic (the pi5 reader has no alarm to answer it).
 set -eu
 
 REPO_ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"

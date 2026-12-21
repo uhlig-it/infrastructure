@@ -13,6 +13,23 @@
     msg: "Add a 'shop-alarm' entry to mosquitto_users in inventory/host_vars/opus/secrets.yml, then rerun playbooks/machines/opus.yml so the broker password file is regenerated. See docs/mosquitto-users.md."
   when: alarm_core_mqtt_password == ""
   tags: [ docker, shop-alarm, container ]
+- name: The Home Assistant command token is provisioned
+  ansible.builtin.assert:
+    that: alarm_core_command_http_token | length > 0
+    fail_msg: >-
+      Add vault_shop_alarm_command_token to
+      inventory/group_vars/all/secrets.yml. The token protects the local
+      /command endpoint used by the HA scripts (ADR 0009).
+  tags: [ docker, shop-alarm, container, ha ]
+- name: Signer public keys are enrolled when the keypad is enabled
+  ansible.builtin.assert:
+    that: alarm_core_signer_keys | length > 0
+    fail_msg: >-
+      Run `mqtt-keypad -pubkey` on the keypad host (or read the signer_key
+      log line) and set the printed key_id=<base64url public key> as
+      alarm_core_signer_keys in inventory/host_vars/opus/main.yml (ADR 0009).
+  when: alarm_core_keypad_enabled | bool
+  tags: [ docker, shop-alarm, container ]
 - name: shop-alarm is running
   community.docker.docker_container:
     name: shop-alarm
@@ -34,13 +51,10 @@
       FRIGATE_API_USER: "{{ alarm_core_frigate_api_user }}"
       FRIGATE_API_PASSWORD: "{{ alarm_core_frigate_api_password }}"
       KEYPAD_ENABLED: "{{ alarm_core_keypad_enabled | bool | string | lower }}"
-      KEYPAD_PIN: "{{ alarm_core_keypad_pin }}"
+      SIGNER_KEYS: "{{ alarm_core_signer_keys }}"
+      COMMAND_HTTP_TOKEN: "{{ alarm_core_command_http_token }}"
       KEYPAD_CHANNEL_TOPIC: "{{ alarm_core_keypad_channel_topic }}"
       KEYPAD_CHANNELS: "{{ alarm_core_keypad_channels }}"
-      KEYPAD_LOCKOUT_AFTER: "{{ alarm_core_keypad_lockout_after | string }}"
-      KEYPAD_LOCKOUT: "{{ alarm_core_keypad_lockout }}"
-      KEYPAD_LOCKOUT_HARD_AFTER: "{{ alarm_core_keypad_lockout_hard_after | string }}"
-      KEYPAD_LOCKOUT_HARD: "{{ alarm_core_keypad_lockout_hard }}"
       KEYPAD_OFFLINE_GRACE: "{{ alarm_core_keypad_offline_grace }}"
     volumes:
       - /opt/shop-alarm/state:/var/lib/shop-alarm

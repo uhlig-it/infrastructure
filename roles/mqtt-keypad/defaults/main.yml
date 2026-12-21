@@ -29,3 +29,23 @@ mqtt_keypad_password: >-
 
 # Retry cadence when the keypad is unplugged or the receiver re-enumerates.
 mqtt_keypad_retry_interval: 3s
+
+# Signed commands (ADR 0009). Each keypad gets its own key id and keypair; the
+# private key and PIN verifier live under /var/lib/mqtt-keypad on the keypad
+# host. Enroll the public key (mqtt-keypad -pubkey) in shop-alarm's
+# alarm_core_signer_keys.
+mqtt_keypad_key_id: "{{ inventory_hostname }}-keypad"
+mqtt_keypad_key_file: /var/lib/mqtt-keypad/keypair.json
+mqtt_keypad_pin_file: /var/lib/mqtt-keypad/pin.json
+# Source of truth for the PIN verifier: a change rotates the verifier on the
+# next deploy. The verifier file is what the reader checks at runtime.
+mqtt_keypad_pin: "{{ vault_shop_alarm_pin | default('') }}"
+
+# Local PIN lockout (moved from shop-alarm in ADR 0009).
+mqtt_keypad_lockout_after: 3
+mqtt_keypad_lockout: 60s
+mqtt_keypad_lockout_hard_after: 6
+mqtt_keypad_lockout_hard: 5m
+
+# Challenge/proof round-trip timeout.
+mqtt_keypad_challenge_timeout: 10s

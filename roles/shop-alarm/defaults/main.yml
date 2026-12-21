@@ -10,17 +10,17 @@ alarm_core_mqtt_password: "{{ (mosquitto_users | selectattr('name', 'equalto', '
 # Scrape target for the werkstatt metrics job (see monitoring README).
 alarm_core_health_addr: ":9101"
 
-# Keypad PIN entry (ADR 0003). Disabled by default: the app may ship before the
-# vault PIN and the mqtt-keypad reader exist. Enabling it is an explicit step;
-# with it enabled the app refuses to start if the PIN is missing or not at
-# least six digits. The PIN lives in the vault and is never logged.
+# Signed alarm commands (ADR 0009). The alarm stores only public keys; the
+# keypad host holds the private key and the PIN verifier. Enroll each signer as
+# key_id=<base64url public key> (run `mqtt-keypad -pubkey` on the keypad host).
+# Keypad-specific wiring (availability fault, channel allowlist) stays here.
 alarm_core_keypad_enabled: false
-alarm_core_keypad_pin: "{{ vault_shop_alarm_pin | default('') }}"
-alarm_core_keypad_lockout_after: 3
-alarm_core_keypad_lockout: 60s
-alarm_core_keypad_lockout_hard_after: 6
-alarm_core_keypad_lockout_hard: 5m
+alarm_core_signer_keys: ""
 alarm_core_keypad_offline_grace: 60s
+
+# Trusted local command path for Home Assistant on opus (POST /command). The
+# bearer token is shared with the HA rest_command; empty disables the endpoint.
+alarm_core_command_http_token: "{{ vault_shop_alarm_command_token | default('') }}"
 
 # Keypad channel commands (ADR 0006). The allowlist is non-secret; mqtt-router
 # owns the channel-to-device mapping. Keep this in step with the keypad label
@@ -43,3 +43,5 @@ alarm_core_frigate_api_password: ""
 shop_alarm_ha_config_dir: /opt/homeassistant
 shop_alarm_ha_package_src: "{{ app_source }}/ha/shop_alarm.yaml.j2"
 shop_alarm_ha_package_dest: "{{ shop_alarm_ha_config_dir }}/packages/shop_alarm.yaml"
+shop_alarm_ha_command_url: http://localhost:9101/command
+shop_alarm_ha_command_token: "{{ alarm_core_command_http_token }}"
