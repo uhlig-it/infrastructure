@@ -21,7 +21,7 @@ mqtt_keypad_topic_prefix: home
 
 # Enroll the pi5 keypad public key here (signer_key=pi5-keypad=<base64url> from
 # journalctl -u mqtt-keypad) before deploying the home test alarm.
-home_alarm_signer_keys: ""
+home_alarm_signer_keys: "pi5-keypad=72pETjDkGTq4u8MepjA_6vhoHrrzGRLXrW7P9OugzFM"
 
 # The GPIO4 PIR sensor benefits from the transition history in Home Assistant.
 mqtt_gpio_binary_sensor_event_sensor: true

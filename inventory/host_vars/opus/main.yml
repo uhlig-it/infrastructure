@@ -91,4 +91,4 @@ mqtt_gpio_binary_sensor_health:
 # key_id=<base64url>) below; the alarm refuses to start when the keypad is
 # enabled without at least one signer key.
 alarm_core_keypad_enabled: true
-alarm_core_signer_keys: ""
+alarm_core_signer_keys: "shop-keypad=rLn5b_0vdc16QsOqB66rkRSO73EHxSrJhYNyCjvY2Gk"
