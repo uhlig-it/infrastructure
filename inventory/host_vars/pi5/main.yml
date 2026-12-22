@@ -14,10 +14,14 @@ mqtt_broker_users: "{{ hostvars['opus'].mosquitto_users }}"
 
 gpio_pin: GPIO4
 
-# mqtt-keypad development reader (ADR 0003). It uses the keypads group's
-# password-free broker URL but publishes under `home`; there is no home alarm,
-# so it is publish-only and receives no result or alarm-state messages.
+# mqtt-keypad development reader (ADR 0003) and home test alarm (ADR 0009).
+# Both use the `home` topic prefix; the test alarm is deployed by
+# playbooks/services/home-alarm.yml and never touches `werkstatt`.
 mqtt_keypad_topic_prefix: home
+
+# Enroll the pi5 keypad public key here (signer_key=pi5-keypad=<base64url> from
+# journalctl -u mqtt-keypad) before deploying the home test alarm.
+home_alarm_signer_keys: ""
 
 # The GPIO4 PIR sensor benefits from the transition history in Home Assistant.
 mqtt_gpio_binary_sensor_event_sensor: true

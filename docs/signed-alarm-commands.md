@@ -186,7 +186,45 @@ Run the checks in section 4. Do not leave the system without confirming at least
 | `pi5` reader has no effect | Expected: it has no home alarm to answer `home/alarm/challenge/request`; it only publishes availability and challenge requests. |
 | Old HA ACK/REARM buttons missing | Expected: the unsigned discovery buttons are cleared; use `script.werkstatt_alarm_ack` and `script.werkstatt_alarm_rearm`. |
 
-## 8. References
+## 8. Home test alarm (pi5)
+
+`pi5` runs a test instance of `shop-alarm` under the `home` topic prefix, paired with the development keypad (`pi5-keypad`). It uses isolated test Frigate/door topics (`home/test/...`) and discovery prefix `homeassistant-home`, so it cannot touch the production `werkstatt` alarm or Home Assistant entities. The `shop-alarm` image is built for `linux/amd64` and `linux/arm64`; the home alarm is the arm64 consumer.
+
+Setup:
+
+1. Bring `pi5` online and deploy its keypad first (the role targets both keypads, so limit it):
+   ```sh
+   cd .../infrastructure
+   ANSIBLE_VAULT_PASSWORD_FILE=~/.ansible-vault-password \
+     ansible-playbook -e app_source=/Users/suhlig/workspace/adr-0009-signed-alarm-commands/github.com/uhlig-it/mqtt-keypad \
+     playbooks/services/keypad.yml --limit pi5
+   ```
+2. Read the pi5 public key and enroll it in `inventory/host_vars/pi5/main.yml`:
+   ```sh
+   ssh pi5 'journalctl -u mqtt-keypad -n 30 --no-pager | grep signer_key'
+   ```
+   Set `home_alarm_signer_keys: "pi5-keypad=<base64url>"` (the `pi5-keypad` key is never added to the production `alarm_core_signer_keys`).
+3. Deploy the test alarm:
+   ```sh
+   ANSIBLE_VAULT_PASSWORD_FILE=~/.ansible-vault-password \
+     ansible-playbook playbooks/services/home-alarm.yml
+   ```
+4. Publish the retained test inputs that satisfy the arming preconditions:
+   ```sh
+   scripts/home-alarm-fixture.sh setup
+   ```
+
+Test flow:
+
+* Check `home/alarm/state` is `disarmed` and `home/alarm/available` is `online`; the container listens on `:9102` and logs to `docker logs home-alarm`.
+* On the pi5 keypad enter `*0` + Enter. The alarm enters `arming` and, with the fake door closed and the 5 s exit delay, `armed_away`; the keypad LED blinks while arming and stops once armed. `home/alarm/events` shows the `keypad` event with `action: arm`, `command: cmd:0`, `key_id: pi5-keypad`, `result: ok`.
+* Enter the PIN + Enter. The keypad verifies it locally, signs the disarm proof, and the alarm returns to `disarmed`; `home/alarm/events` shows `action: disarm`, `result: ok`, and `home/alarm/result` carries the result.
+* A wrong PIN while `armed_away` produces local `denied`/`locked` events on `home/alarm/events` and no state change; the PIN never appears in logs or MQTT.
+* After testing, clear the fixture with `scripts/home-alarm-fixture.sh clear` and (optionally) stop the container with `docker rm -f home-alarm`.
+
+The test alarm is not deployed by the app release workflows; it is an explicit `playbooks/services/home-alarm.yml` run on `pi5`.
+
+## 9. References
 
 * [ADR 0009: Signed alarm commands with a PIN-verified keypad](adr/0009-signed-alarm-commands.md)
 * [ADR 0003: Keypad PIN entry for the workshop alarm](adr/0003-keypad-pin-entry.md)

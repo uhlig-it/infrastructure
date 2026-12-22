@@ -1,0 +1,41 @@
+---
+# Test instance of shop-alarm for the pi5 development keypad (ADR 0009).
+# It runs under the `home` topic prefix with isolated test Frigate/door topics
+# and a separate discovery prefix, so it can never touch the production
+# `werkstatt` alarm or Home Assistant entities.
+
+home_alarm_image: ghcr.io/uhlig-it/shop-alarm:latest
+home_alarm_topic_prefix: home
+home_alarm_test_prefix: "{{ home_alarm_topic_prefix }}/test"
+home_alarm_discovery_prefix: homeassistant-home
+
+home_alarm_mqtt_url: tcp://opus.tailnet-204f.ts.net:1883
+home_alarm_mqtt_user: keypad
+home_alarm_mqtt_password: >-
+  {{ hostvars['opus'].mosquitto_users | default([])
+     | selectattr('name', 'equalto', 'keypad')
+     | map(attribute='password') | first | default('') }}
+
+home_alarm_state_dir: /opt/home-alarm/state
+home_alarm_health_addr: ":9102"
+
+# Public key(s) of the home keypad signer: key_id=<base64url public key>.
+# Read signer_key from `journalctl -u mqtt-keypad` on pi5 after the keypad is
+# deployed and put it in inventory/host_vars/pi5/main.yml.
+home_alarm_signer_keys: ""
+
+# Optional local command endpoint token. Empty disables POST /command; the test
+# alarm is normally driven by the keypad and the retained test fixture.
+home_alarm_command_http_token: "{{ vault_home_alarm_command_token | default('') }}"
+
+home_alarm_keypad_channels: "2,3"
+
+# Short delays so a keypad test does not wait a minute.
+home_alarm_exit_delay: 5s
+home_alarm_door_escalation_delay: 5s
+home_alarm_entry_delay: 5s
+home_alarm_pre_arm_sweep: 5s
+
+# There is no Frigate behind the test prefix; keep verification quiet.
+home_alarm_verify_initial_delay: 1h
+home_alarm_verify_retry_delay: 1h

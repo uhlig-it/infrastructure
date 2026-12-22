@@ -1,0 +1,12 @@
+---
+# Test instance of shop-alarm for the pi5 development keypad (ADR 0009).
+# It runs under the `home` topic prefix with isolated test Frigate/door topics
+# and a separate discovery prefix, so it can never touch the production
+# `werkstatt` alarm or Home Assistant entities.
+- name: Deploy the home test alarm
+  hosts: pi5
+  become: true
+  gather_facts: false
+  roles:
+    - role: home-alarm
+      tags: [ docker, home-alarm, container, test ]

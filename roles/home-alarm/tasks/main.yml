@@ -1,0 +1,71 @@
+---
+- name: The home alarm broker password comes from the master list
+  ansible.builtin.assert:
+    that: home_alarm_mqtt_password | length > 0
+    fail_msg: >-
+      Add a `keypad` entry to mosquitto_users (the master list) and run the
+      opus machine play so the broker password file includes it.
+  tags: [ docker, home-alarm, container ]
+
+- name: The home alarm has its keypad public key enrolled
+  ansible.builtin.assert:
+    that: home_alarm_signer_keys | length > 0
+    fail_msg: >-
+      Run `mqtt-keypad -pubkey` on pi5 (or read signer_key from
+      journalctl -u mqtt-keypad) and set home_alarm_signer_keys in
+      inventory/host_vars/pi5/main.yml (ADR 0009).
+  tags: [ docker, home-alarm, container, test ]
+
+- name: Home alarm state directory exists # the container runs as distroless nonroot (65532)
+  ansible.builtin.file:
+    path: "{{ home_alarm_state_dir }}"
+    state: directory
+    owner: "65532"
+    group: "65532"
+    mode: "0750"
+  tags: [ docker, home-alarm, container, directory ]
+
+- name: The home test alarm is running
+  community.docker.docker_container:
+    name: home-alarm
+    image: "{{ home_alarm_image }}"
+    pull: true
+    state: started
+    detach: true
+    restart: true
+    restart_policy: always
+    network_mode: host
+    env:
+      TOPIC_PREFIX: "{{ home_alarm_topic_prefix }}"
+      MQTT_URL: "{{ home_alarm_mqtt_url }}"
+      MQTT_USER: "{{ home_alarm_mqtt_user }}"
+      MQTT_PASSWORD: "{{ home_alarm_mqtt_password }}"
+      MQTT_CLIENT_ID: home-alarm
+      STATE_FILE: /var/lib/home-alarm/state.json
+      HEALTH_ADDR: "{{ home_alarm_health_addr }}"
+      DISCOVERY_PREFIX: "{{ home_alarm_discovery_prefix }}"
+      # Keep every production input/output topic out of the test instance.
+      FRIGATE_PROFILE_TOPIC: "{{ home_alarm_test_prefix }}/frigate/profile/set"
+      FRIGATE_REVIEWS_TOPIC: "{{ home_alarm_test_prefix }}/frigate/reviews"
+      FRIGATE_AVAILABLE_TOPIC: "{{ home_alarm_test_prefix }}/frigate/available"
+      FRIGATE_DETECT_STATE_TOPIC: "{{ home_alarm_test_prefix }}/frigate/werkstatt/detect/state"
+      FRIGATE_RECORDINGS_STATE_TOPIC: "{{ home_alarm_test_prefix }}/frigate/werkstatt/recordings/state"
+      FRIGATE_DETECT_STATUS_TOPIC: "{{ home_alarm_test_prefix }}/frigate/werkstatt/status/detect"
+      FRIGATE_AUDIO_TOPIC_PREFIX: "{{ home_alarm_test_prefix }}/frigate/werkstatt/audio/#"
+      DOOR_TOPIC: "{{ home_alarm_test_prefix }}/door"
+      BRIDGE_STATE_TOPIC: "{{ home_alarm_test_prefix }}/bridge/state"
+      SENSOR_AVAILABILITY_TOPICS: "{{ home_alarm_test_prefix }}/sensor/status"
+      EXIT_DELAY: "{{ home_alarm_exit_delay }}"
+      DOOR_ESCALATION_DELAY: "{{ home_alarm_door_escalation_delay }}"
+      ENTRY_DELAY: "{{ home_alarm_entry_delay }}"
+      PRE_ARM_SWEEP: "{{ home_alarm_pre_arm_sweep }}"
+      VERIFY_INITIAL_DELAY: "{{ home_alarm_verify_initial_delay }}"
+      VERIFY_RETRY_DELAY: "{{ home_alarm_verify_retry_delay }}"
+      KEYPAD_ENABLED: "true"
+      SIGNER_KEYS: "{{ home_alarm_signer_keys }}"
+      COMMAND_HTTP_TOKEN: "{{ home_alarm_command_http_token }}"
+      KEYPAD_CHANNEL_TOPIC: "{{ home_alarm_topic_prefix }}/keypad/channel"
+      KEYPAD_CHANNELS: "{{ home_alarm_keypad_channels }}"
+    volumes:
+      - "{{ home_alarm_state_dir }}:/var/lib/home-alarm"
+  tags: [ docker, home-alarm, container, test ]
