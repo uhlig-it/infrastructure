@@ -66,7 +66,7 @@ ANSIBLE_VAULT_PASSWORD_FILE=~/.ansible-vault-password \
     playbooks/services/keypad.yml
 ```
 
-Alternatively push the `mqtt-keypad` commit and tag a release (`v0.3.0` or later); the `deploy` workflow runs `playbooks/services/keypad.yml` against the `keypads` group.
+Alternatively push the `mqtt-keypad` commit and tag a release (`v0.4.0` or later); the `deploy` workflow runs `playbooks/services/keypad.yml` against the `keypads` group.
 
 Notes:
 
@@ -136,12 +136,12 @@ Run the checks in section 4. Do not leave the system without confirming at least
 * `journalctl -u mqtt-keypad -n 30 --no-pager` shows the service started and `signer_key=shop-keypad=...`; it does not log the PIN.
 * Arm with `*0` + Enter: the alarm enters `arming` (then `armed_away` after the door closes), and `werkstatt/alarm/events` shows a `keypad` event with `action: arm`, `command: cmd:0`, `key_id: shop-keypad`, `result: ok`.
 * Disarm with the PIN + Enter: state goes to `disarmed`; the audit event shows `action: disarm`, `key_id: shop-keypad`, `result: ok`. The result topic `werkstatt/alarm/result` carries `result: ok`.
-* A wrong PIN while armed: the LED shows the denial, the alarm state does not change, and `werkstatt/alarm/events` shows a `keypad` event with `result: denied` and a failure count, never the PIN.
+* A wrong PIN while armed: the keypad publishes `denied` on `werkstatt/keypad/feedback` (the router turns it into a 3-blink red blink(1) pattern), the alarm state does not change, and `werkstatt/alarm/events` shows a `keypad` event with `result: denied` and a failure count, never the PIN. Three wrong PINs publish `locked` (6-blink red pattern).
 * A channel command (for example `3-` + Enter) while disarmed: `werkstatt/keypad/channel` carries `3-` and the result is `ok`.
 
 **Optional checks:**
 
-* While disarmed, a plain PIN attempt is ignored without a comparison (LED single pulse); the keypad does not become a PIN oracle.
+* While disarmed, a plain PIN attempt is ignored without a comparison; the keypad does not become a PIN oracle.
 * Check the clock on `shop` and `opus` (`timedatectl`); challenge expiry is wall-clock Unix seconds on both sides. Clock skew makes challenges expire early or reject as invalid.
 * Automated coverage: `go test ./...`, `go test -race ./...`, `go vet ./...`, `go tool gosec ./...` and `go test -run=^$ -fuzz=FuzzParseEnvelope -fuzztime=2s ./internal/alarm` in `shop-alarm`; `go test ./...`, `go vet ./...` and the armv7/arm64 builds in `mqtt-keypad`.
 
@@ -180,7 +180,7 @@ Run the checks in section 4. Do not leave the system without confirming at least
 | `shop-alarm` container exits at start | `KEYPAD_ENABLED=true` with empty `SIGNER_KEYS`, or malformed `SIGNER_KEYS` (expects `key_id=<base64url 32-byte public key>`, comma-separated). Check `docker logs shop-alarm`. |
 | `shop-alarm` play fails before starting the container | The assert for `alarm_core_command_http_token` or `alarm_core_signer_keys` fired. Add the vault token / enroll the `signer_key` line. |
 | HA scripts fail with a connection or 401 error | `COMMAND_HTTP_TOKEN` and `vault_shop_alarm_command_token` must be the same vault value and the HA package must have been re-rendered; check HA logs for `rest_command`. Test from `opus`: `curl -i -X POST http://localhost:9101/command -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' -d '{"action":"DISARM"}'`. |
-| Keypad times out or blinks invalid | `shop-alarm` is not yet updated/subscribed to the challenge topics, the key id is not enrolled (`unknown_key` on `werkstatt/alarm/result`), the shop Pi clock is skewed, or the challenge expired (`expired`). Check `werkstatt/alarm/result` and `werkstatt/alarm/events`. |
+| Keypad times out or reports invalid | `shop-alarm` is not yet updated/subscribed to the challenge topics, the key id is not enrolled (`unknown_key` on `werkstatt/alarm/result`), the shop Pi clock is skewed, or the challenge expired (`expired`). Check `werkstatt/alarm/result` and `werkstatt/alarm/events`. |
 | Keypad always says denied | The PIN verifier was derived from a different vault PIN; update `vault_shop_alarm_pin` and redeploy the keypad role, or remove `pin.json` and redeploy. |
 | Keypad cannot read its key/PIN files | `/var/lib/mqtt-keypad` and its files must be owned by `keypad`; the service runs as `keypad` in group `input`. |
 | `pi5` reader has no effect | Expected: it has no home alarm to answer `home/alarm/challenge/request`; it only publishes availability and challenge requests. |
@@ -217,9 +217,9 @@ Setup:
 Test flow:
 
 * Check `home/alarm/state` is `disarmed` and `home/alarm/available` is `online`; the container listens on `:9102` and logs to `docker logs home-alarm`.
-* On the pi5 keypad enter `*0` + Enter. The alarm enters `arming` and, with the fake door closed and the 5 s exit delay, `armed_away`; the keypad LED blinks while arming and stops once armed. `home/alarm/events` shows the `keypad` event with `action: arm`, `command: cmd:0`, `key_id: pi5-keypad`, `result: ok`.
+* On the pi5 keypad enter `*0` + Enter. The alarm enters `arming` and, with the fake door closed and the 5 s exit delay, `armed_away`. `home/alarm/events` shows the `keypad` event with `action: arm`, `command: cmd:0`, `key_id: pi5-keypad`, `result: ok`.
 * Enter the PIN + Enter. The keypad verifies it locally, signs the disarm proof, and the alarm returns to `disarmed`; `home/alarm/events` shows `action: disarm`, `result: ok`, and `home/alarm/result` carries the result.
-* A wrong PIN while `armed_away` produces local `denied`/`locked` events on `home/alarm/events` and no state change; the PIN never appears in logs or MQTT.
+* A wrong PIN while `armed_away` produces local `denied`/`locked` events on `home/alarm/events`, publishes the bare result on `home/keypad/feedback`, and causes no state change; the PIN never appears in logs or MQTT.
 * After testing, clear the fixture with `scripts/home-alarm-fixture.sh clear` and (optionally) stop the container with `docker rm -f home-alarm`.
 
 The test alarm is not deployed by the app release workflows; it is an explicit `playbooks/services/home-alarm.yml` run on `pi5`.

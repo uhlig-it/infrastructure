@@ -26,3 +26,27 @@ werkstatt/keypad/channel:
     - werkstatt/strom/cmnd: { message: "on" }
   "3-":
     - werkstatt/strom/cmnd: { message: "off" }
+# Keypad local feedback (ADR 0009). The keypad has no LED feedback; it publishes
+# the bare result to werkstatt/keypad/feedback and mqtt-router turns it into a
+# blink(1) pattern on the shop Pi.
+werkstatt/keypad/feedback:
+  denied:
+    - werkstatt/blink1/cmnd:
+        message:
+          blink:
+            interval_ms: 120
+            count: 3
+            color:
+              r: 255
+              g: 0
+              b: 0
+  locked:
+    - werkstatt/blink1/cmnd:
+        message:
+          blink:
+            interval_ms: 120
+            count: 6
+            color:
+              r: 255
+              g: 0
+              b: 0
