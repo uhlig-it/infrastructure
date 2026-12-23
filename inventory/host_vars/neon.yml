@@ -1,5 +1,8 @@
 ---
 ansible_user: suhlig
+# Concourse deploy containers do not inherit the tailnet search domain, so
+# Ansible needs the fully qualified MagicDNS name rather than the short name.
+ansible_host: neon.tailnet-204f.ts.net
 
 # Tailscale identity.
 tailscale_tags: [tag:server]
