@@ -1,47 +1,55 @@
 # RP2350 indicator for the pi5 test keypad
 
-A test indicator for the pi5 home alarm path. The production shop uses a blink(1) on `werkstatt/blink1/cmnd`; this uses a TENSTAR RP2350-Zero board with its onboard WS2812 as a serial LED and a small Go bridge on pi5 that subscribes to MQTT and drives the board over USB CDC.
+A test indicator for the pi5 home alarm path. The production shop uses a blink(1) on `werkstatt/blink1/cmnd`; this uses a TENSTAR RP2350-Zero board with its onboard WS2812 as a serial LED and a small Go bridge on pi5 that subscribes to MQTT and drives the board over a single USB CDC port.
 
-The bridge subscribes directly to `home/keypad/feedback` and maps `denied` and `locked` to the same patterns as the production `werkstatt` router. It does not exercise `mqtt-router`; the production router mapping is tested separately.
+The bridge subscribes directly to `home/keypad/feedback` and maps `denied` and `locked` to the same patterns as the production `werkstatt` router: 3 red blinks at 120 ms for `denied`, 6 red blinks at 120 ms for `locked`. It does not exercise `mqtt-router`; the production router mapping is tested separately. This test indicator deliberately has no feedback for a correct PIN or an arm/disarm transition: `mqtt-keypad` publishes only `denied`/`locked` on `<prefix>/keypad/feedback`, while the production blink(1) receives red on arm and green on disarm directly from `shop-alarm` on `<prefix>/blink1/cmnd`. On pi5 nothing subscribes to `home/blink1/cmnd`.
 
 ## Hardware
 
-- TENSTAR RP2350-Zero, pin-compatible with the RP2040-Zero layout. The vendor pinout doc puts the onboard WS2812 on GPIO16 (`board.NEOPIXEL` in the CircuitPython build below); the LED test confirmed it.
-- The board's ROM bootloader reports `2e8a:000f Raspberry Pi RP2350 Boot` (RP2040 is `2e8a:0003`). The `Waveshare Electronics` / `RP2350-Zero` USB strings and `Board ID:waveshare_rp2350_zero` come from the CircuitPython build, not from the hardware.
+- TENSTAR RP2350-Zero, pin-compatible with the RP2040-Zero layout. The onboard WS2812 is on GPIO16.
+- The ROM bootloader reports `2e8a:000f Raspberry Pi RP2350 Boot`; the flashed C firmware enumerates as a single USB CDC (`2e8a:0009`, product `Pico`) on `/dev/ttyACM0` with the stable symlink `/dev/serial/by-id/usb-Raspberry_Pi_Pico_B82FB9D80B4417BA-if00` on pi5.
 - USB-C data cable from the board to pi5. The board is powered from USB.
 
-## Flash CircuitPython
+## Firmware
 
-1. Download CircuitPython 11.0.1 for the pin-compatible Waveshare RP2350-Zero: <https://downloads.circuitpython.org/bin/waveshare_rp2350_zero/en_US/adafruit-circuitpython-waveshare_rp2350_zero-en_US-11.0.1.uf2>.
-2. Hold the board's BOOT button, press RESET, and release BOOT. The bootloader drive appears (label `RP2350`; `sda1` on pi5).
-3. Copy the UF2 to the bootloader drive; the board reboots and appears as `CIRCUITPY`.
-4. Copy `firmware/boot.py` and `firmware/code.py` to the `CIRCUITPY` drive and eject it.
-5. Replug the board. On pi5, `ls -l /dev/ttyACM*` shows two devices: the CircuitPython console (`ttyACM0`) and the data port (`ttyACM1`). The stable symlinks are under `/dev/serial/by-id/` (`...-if00` console, `...-if02` data); the bridge uses `/dev/ttyACM1` by default and accepts `-device` with the `-if02` symlink if the numbering changes.
+The firmware is pure C using the Pico SDK, in `firmware-pico/`:
 
-`boot.py` enables the second CDC data port. `code.py` drives the WS2812 with `neopixel_write` directly, so no extra CircuitPython libraries are needed.
+- `main.c`: single USB CDC via `stdio_init_all()` with `pico_enable_stdio_usb(rp2040_indicator 1)`; UART stdio is disabled. The main loop polls `getchar_timeout_us(1000)` and parses line-oriented commands. Blink handling blocks with `sleep_ms`, which is fine for a dedicated indicator.
+- `ws2812.pio`: the canonical WS2812 PIO program from `pico-examples`, 800 kHz, GRB byte order.
+- `CMakeLists.txt`, `pico_sdk_import.cmake`: SDK build.
 
-Two firmware details matter on this board:
+Line-oriented protocol on the CDC port (`\n` terminated, `\r` ignored):
 
-- The data loop reads only the bytes currently waiting (`in_waiting`). CircuitPython's `read(n)` waits for `n` bytes by default, so the earlier `read(64)` swallowed short lines such as `color 0 255 0\n` and never ran a command.
-- The firmware writes nothing to the USB console. `print()` blocks when no host reads the console CDC, which stalled a blink mid-command (LED stuck on red) until the console was read. Keep the command path silent.
-
-## Firmware protocol
-
-Line-oriented commands on the data port:
-
-- `color R G B` sets the LED to RGB values 0-255.
+- `color R G B` sets the LED to RGB values clamped to 0-255.
 - `off` sets the LED to black.
-- `blink INTERVAL_MS COUNT R G B` blinks the color `COUNT` times at `INTERVAL_MS` per on/off phase.
+- `blink INTERVAL_MS COUNT R G B` blinks the color `COUNT` times at `INTERVAL_MS` per on/off phase; the interval is clamped to 10-5000 ms and the count to 0-100.
+- `boot` enters the RP2350 ROM USB bootloader (`reset_usb_boot(0, 0)`), so the board can be reflashed without holding BOOT and pressing RESET.
 
-Test the board before starting the bridge (stop the bridge first if it is running):
+The firmware writes nothing back to the USB port. Lines may be split across USB writes; overlong lines are discarded.
+
+## Build the firmware
+
+Prerequisites on the build machine (the Mac, not pi5): CMake, the Arm GNU toolchain (`arm-none-eabi-gcc`, tested with 13.3.rel1), and the Pico SDK (tested with 2.3.1) with the `lib/tinyusb` submodule initialized.
 
 ```sh
-sudo sh -c 'printf "color 0 255 0\n" > /dev/ttyACM1'   # green
-sudo sh -c 'printf "off\n" > /dev/ttyACM1'             # off
-sudo sh -c 'printf "blink 120 3 255 0 0\n" > /dev/ttyACM1'   # three red blinks
+export PICO_SDK_PATH=/path/to/pico-sdk
+cmake -S scripts/rp2040-indicator/firmware-pico -B build-rp2040-indicator -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-rp2040-indicator -j
 ```
 
-The host does not need to assert DTR/RTS; raw termios plus a short line is enough.
+This produces `build-rp2040-indicator/rp2040_indicator.uf2`. `PICO_BOARD=pico2` selects RP2350; the LED pin is hardcoded to GPIO16 in `main.c`.
+
+## Flash the firmware
+
+From a board not yet running this firmware, enter the ROM bootloader by holding BOOT and pressing RESET, then copy the UF2 to the `RP2350` mass-storage volume and eject it.
+
+From a board already running this firmware, send `boot` to its CDC port; it re-enumerates as the `RP2350` volume. Copy the UF2 and eject; it reboots into the firmware as a single CDC port.
+
+```sh
+printf 'boot\n' > /dev/ttyACM0   # on pi5, once the C firmware is running
+```
+
+The CDC symlink changes from the old CircuitPython interfaces to the single-CDC one shown under Hardware; point the bridge `-device` at the new symlink.
 
 ## Build and run the bridge
 
@@ -61,7 +69,7 @@ ssh pi5
 sudo systemd-run --unit=rp2040-indicator --collect \
   --property=EnvironmentFile=/etc/mqtt-keypad.conf \
   /tmp/rp2040-indicator \
-    -device /dev/ttyACM1 \
+    -device /dev/serial/by-id/usb-Raspberry_Pi_Pico_B82FB9D80B4417BA-if00 \
     -topic home/keypad/feedback \
     -client-id rp2040-indicator-pi5 \
     -verbose
@@ -79,7 +87,6 @@ The bridge reads `MQTT_URL`, `MQTT_USER` and `MQTT_PASSWORD` from the environmen
 4. Enter a wrong PIN and press Enter on the pi5 keypad. The LED should blink red 3 times at 120 ms; `home/alarm/events` shows a `keypad` event with `result: denied`; the alarm state does not change.
 5. Enter a wrong PIN three times. The third attempt publishes `locked` and the LED should blink red 6 times at 120 ms; the keypad then locks out for 60 seconds.
 6. To clear the lockout, wait 60 seconds, disarm via the home alarm command path, or restart `mqtt-keypad` on pi5 (`sudo systemctl restart mqtt-keypad`). The in-memory lockout resets on restart.
-7. Enter the correct PIN and press Enter. The alarm disarms and `home/alarm/events` shows `action: disarm`, `result: ok`; the LED gives no `denied` pattern.
+7. Enter the correct PIN and press Enter. The alarm disarms and `home/alarm/events` shows `action: disarm`, `result: ok`; this test indicator gives no feedback for a correct PIN (the production blink(1) turns green from `shop-alarm`'s disarm sequence).
 8. To re-arm, enter `*0` and press Enter while the fixture inputs are set. The alarm goes to `arming` and, after the 5 s exit delay, `armed_away`.
-
-The bridge also accepts the blink(1) JSON command shape (`{"color":...}` and `{"blink":...}`). To test that path, run it with `-topic home/blink1/cmnd` and publish the JSON shape instead of the bare feedback result.
+9. The bridge also accepts the blink(1) JSON command shape (`{"color":...}` and `{"blink":...}`). To test that path, run it with `-topic home/blink1/cmnd` and publish the JSON shape instead of the bare feedback result.
