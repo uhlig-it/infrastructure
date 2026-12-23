@@ -10,7 +10,7 @@ The alarm is `triggered` with `bridge_loss` (or the shop is simply unreachable) 
 
 ## Before you leave
 
-* Phone with Tailscale and the Home Assistant app (the alarm panel and the ACK button), plus the on-site credentials from the vault.
+* Phone with Tailscale and the Home Assistant app (the alarm scripts and state display), plus the on-site credentials from the vault.
 * A known-good 5 V PSU, a spare SD card (or a USB SSD), an Ethernet cable and a USB adapter, and a laptop.
 * Nothing at the site is remotely power-cyclable: the Tasmota plugs reach MQTT *through* the shop Pi, so they die with it. This visit is the only lever.
 

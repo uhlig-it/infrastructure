@@ -8,7 +8,7 @@ Before ADR 0009, `mqtt-keypad` forwarded a plaintext PIN on `werkstatt/keypad/in
 
 * `mqtt-keypad` holds the Ed25519 signing key and a PBKDF2-SHA256 PIN verifier on the shop Pi. A plain PIN is verified locally; only a successful verification signs a disarm. `*0` (arm) and channel commands are signed without a PIN.
 * `shop-alarm` stores only public keys (`SIGNER_KEYS`), issues single-use challenges, verifies proofs and consumes the nonce under the same lock as the state transition. Plaintext `werkstatt/alarm/cmnd` is rejected and audited as `rejected_unsigned`.
-* Home Assistant keeps its panel-card replacement scripts, Siri shortcuts and door NFC tags. They call the token-protected local `POST /command` endpoint on `opus` (`http://localhost:9101/command`), which is the trusted local path allowed by ADR 0009. The MQTT alarm panel is state-only.
+* Home Assistant keeps its panel-card replacement scripts, Siri shortcuts and door NFC tags. They call the token-protected local `POST /command` endpoint on `opus` (`http://localhost:9101/command`), which is the trusted local path allowed by ADR 0009. The MQTT alarm panel is display-only: discovery advertises no arm modes and points the required `command_topic` at the legacy `werkstatt/alarm/cmnd` topic, which `shop-alarm` rejects and audits as `rejected_unsigned`.
 
 ### Command vs action
 
@@ -127,7 +127,7 @@ Run the checks in section 4. Do not leave the system without confirming at least
 
 * `docker logs shop-alarm --tail 80` shows a clean start with no configuration error; `docker logs shop-alarm --tail 80 | grep -i error` has nothing new.
 * `curl -fsS http://localhost:9101/metrics | grep werkstatt_alarm_state` returns the expected state.
-* The HA package loaded: `script.werkstatt_alarm_arm`, `script.werkstatt_alarm_disarm`, `script.werkstatt_alarm_ack`, `script.werkstatt_alarm_rearm` exist; the `alarm_control_panel.werkstatt` entity is state-only (no Arm/Disarm buttons); the old `button.werkstatt_alarm_ack` and `button.werkstatt_alarm_rearm` entities are gone.
+* The HA package loaded: `script.werkstatt_alarm_arm`, `script.werkstatt_alarm_disarm`, `script.werkstatt_alarm_ack`, `script.werkstatt_alarm_rearm` exist; the `alarm_control_panel.werkstatt` entity is available with `supported_features: 0` and its required `command_topic` pointing at the rejected legacy `werkstatt/alarm/cmnd` topic (no arm modes); the old `button.werkstatt_alarm_ack` and `button.werkstatt_alarm_rearm` entities are gone. Remove or replace dashboard cards that still reference the removed discovery buttons with script buttons (`script.werkstatt_alarm_disarm`, `_arm`, `_ack`, `_rearm`).
 * From HA, run `script.werkstatt_alarm_disarm` while the alarm is armed (or use the outside NFC tag / Siri shortcut): state goes to `disarmed`, the audit topic shows a `command` event with `action: DISARM`, `result: ok`, `source: ha`.
 * A plaintext command is rejected and does not change state: `mosquitto_pub -h opus -u <user> -P <pass> -t werkstatt/alarm/cmnd -m DISARM`; `werkstatt/alarm/events` shows `result: rejected_unsigned`, and the state stays as it was.
 
@@ -184,6 +184,7 @@ Run the checks in section 4. Do not leave the system without confirming at least
 | Keypad always says denied | The PIN verifier was derived from a different vault PIN; update `vault_shop_alarm_pin` and redeploy the keypad role, or remove `pin.json` and redeploy. |
 | Keypad cannot read its key/PIN files | `/var/lib/mqtt-keypad` and its files must be owned by `keypad`; the service runs as `keypad` in group `input`. |
 | `pi5` reader has no effect | Expected: it has no home alarm to answer `home/alarm/challenge/request`; it only publishes availability and challenge requests. |
+| `alarm_control_panel.werkstatt` is `unavailable` | Check HA's system log for `required key not provided at 'command_topic'`; the installed discovery payload is missing the required `command_topic`. Deploy a current `shop-alarm` (it publishes `command_topic` on the rejected legacy topic) or restart it so it republishes discovery. |
 | Old HA ACK/REARM buttons missing | Expected: the unsigned discovery buttons are cleared; use `script.werkstatt_alarm_ack` and `script.werkstatt_alarm_rearm`. |
 
 ## 8. Home test alarm (pi5)
