@@ -74,12 +74,13 @@
 			"users":  ["autogroup:nonroot"]
 		},
 
-		// Server-to-server root (existing rule).
+		// Server-to-server access: root for break-glass, ci-deploy for the
+		// Concourse worker running on a tag:server host.
 		{
 			"action": "accept",
 			"src":    ["tag:server"],
 			"dst":    ["tag:server"],
-			"users":  ["root"]
+			"users":  ["root", "ci-deploy"]
 		},
 
 		// CI deploys run as the dedicated ci-deploy OS account.
