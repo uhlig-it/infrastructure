@@ -50,3 +50,15 @@ werkstatt/keypad/feedback:
               r: 255
               g: 0
               b: 0
+  # Published immediately on Enter while the local PIN verification and the
+  # signed challenge round trip run; the result pattern replaces it.
+  verifying:
+    - werkstatt/blink1/cmnd:
+        message:
+          blink:
+            interval_ms: 120
+            count: 1
+            color:
+              r: 0
+              g: 128
+              b: 255

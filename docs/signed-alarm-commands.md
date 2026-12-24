@@ -6,7 +6,7 @@ Rolling out, verifying, rotating and troubleshooting the signed alarm command pa
 
 Before ADR 0009, `mqtt-keypad` forwarded a plaintext PIN on `werkstatt/keypad/input`, `shop-alarm` compared it, and Home Assistant published `ARM_AWAY`/`DISARM`/`ACK`/`REARM` to `werkstatt/alarm/cmnd`. After ADR 0009:
 
-* `mqtt-keypad` holds the Ed25519 signing key and a PBKDF2-SHA256 PIN verifier on the shop Pi. A plain PIN is verified locally; only a successful verification signs a disarm. `*0` (arm) and channel commands are signed without a PIN.
+* `mqtt-keypad` holds the Ed25519 signing key and an Argon2id PIN verifier on the shop Pi (legacy PBKDF2-SHA256 verifiers are migrated on the next keypad deploy with `KEYPAD_PIN`). A plain PIN is verified locally; only a successful verification signs a disarm. The challenge request is published concurrently with verification, so the network round trip overlaps Argon2id; no proof is signed until the PIN verifies. `*0` (arm) and channel commands are signed without a PIN.
 * `shop-alarm` stores only public keys (`SIGNER_KEYS`), issues single-use challenges, verifies proofs and consumes the nonce under the same lock as the state transition. Plaintext `werkstatt/alarm/cmnd` is rejected and audited as `rejected_unsigned`.
 * Home Assistant keeps its panel-card replacement scripts, Siri shortcuts and door NFC tags. They call the token-protected local `POST /command` endpoint on `opus` (`http://localhost:9101/command`), which is the trusted local path allowed by ADR 0009. The MQTT alarm panel is display-only: discovery advertises no arm modes and points the required `command_topic` at the legacy `werkstatt/alarm/cmnd` topic, which `shop-alarm` rejects and audits as `rejected_unsigned`.
 
@@ -136,7 +136,7 @@ Run the checks in section 4. Do not leave the system without confirming at least
 * `journalctl -u mqtt-keypad -n 30 --no-pager` shows the service started and `signer_key=shop-keypad=...`; it does not log the PIN.
 * Arm with `*0` + Enter: the alarm enters `arming` (then `armed_away` after the door closes), and `werkstatt/alarm/events` shows a `keypad` event with `action: arm`, `command: cmd:0`, `key_id: shop-keypad`, `result: ok`.
 * Disarm with the PIN + Enter: state goes to `disarmed`; the audit event shows `action: disarm`, `key_id: shop-keypad`, `result: ok`. The result topic `werkstatt/alarm/result` carries `result: ok`.
-* A wrong PIN while armed: the keypad publishes `denied` on `werkstatt/keypad/feedback` (the router turns it into a 3-blink red blink(1) pattern), the alarm state does not change, and `werkstatt/alarm/events` shows a `keypad` event with `result: denied` and a failure count, never the PIN. Three wrong PINs publish `locked` (6-blink red pattern).
+* On Enter the keypad publishes `verifying` on `werkstatt/keypad/feedback` (the router turns it into a blue blink(1) pulse) while Argon2id and the challenge round trip run. A wrong PIN publishes `denied` (3-blink red pattern), the alarm state does not change, and `werkstatt/alarm/events` shows a `keypad` event with `result: denied` and a failure count, never the PIN. Three wrong PINs publish `locked` (6-blink red pattern). Per-stage timings (`verify_ms`, `challenge_ms`, `result_ms`, `total_ms`) are logged by the keypad without the PIN.
 * A channel command (for example `3-` + Enter) while disarmed: `werkstatt/keypad/channel` carries `3-` and the result is `ok`.
 
 **Optional checks:**
