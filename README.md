@@ -84,7 +84,7 @@ The `vault_tailscale_api_token` secret is separate: the Tailscale API playbooks 
 
 How Ansible reaches the hosts depends on where it runs:
 
-- **From your workstation:** nothing to configure. Ansible uses your SSH agent and `~/.ssh/config`, exactly as `ssh <host>` would. No key is stored in this repo.
+- **From your workstation:** nothing to configure. Ansible uses your SSH agent and `~/.ssh/config`, exactly as `ssh <host>` would. No key is stored in this repo. On `neon` the inventory connects as the `aishe` admin account (`inventory/host_vars/neon.yml`), authenticated through Tailscale SSH as the workstation's `suhlig@github` identity; `suhlig` stays on `neon` as break-glass and can be selected for a run with `-e ansible_user=suhlig`.
 - **From GitHub Actions:** the runner joins the tailnet (an ephemeral `tag:deployer` node; see [Required CI secrets](#required-ci-secrets)), then decrypts the vault and writes `github.ssh_key` to `~/.ssh/id_rsa`. The deploy workflow runs Ansible with `-e ansible_user=ci-deploy`; on `tag:server` hosts Tailscale SSH admits the `tag:deployer` identity as `ci-deploy`, and appliances use key-based SSH with the same key. The app repos pass the secrets through with `secrets: inherit`.
 - **From Concourse:** the pipelines pass `((github.ssh_key))` from the vault to `lib/tasks/ssh/identity.yml`, which writes it to `ssh-config/id`.
 

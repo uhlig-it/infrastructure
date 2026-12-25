@@ -1,7 +1,7 @@
 ---
 # Target user for the CI deploy account and key. `inventory/group_vars/all`
 # defines `ci_deploy_user: ci-deploy`; this is deliberately separate from the
-# human admin account `suhlig`.
+# human admin accounts (`suhlig`, and `aishe` on neon).
 deploy_key_user: "{{ ci_deploy_user | default('ci-deploy') }}"
 
 # Comment written onto the key line, to identify it in `authorized_keys`.

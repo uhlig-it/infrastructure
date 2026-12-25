@@ -1,5 +1,8 @@
 ---
-ansible_user: suhlig
+# neon's interactive and Ansible admin account; suhlig stays as break-glass
+# and can be selected for a run with -e ansible_user=suhlig. Tailscale SSH
+# still authenticates the workstation as suhlig@github.
+ansible_user: aishe
 # Concourse deploy containers do not inherit the tailnet search domain, so
 # Ansible needs the fully qualified MagicDNS name rather than the short name.
 ansible_host: neon.tailnet-204f.ts.net

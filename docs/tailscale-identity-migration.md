@@ -276,6 +276,16 @@ Verified on 2026-12-19: `sudo -n true` succeeds as `suhlig` on all three; `ssh s
 
 On 2026-12-20 the CI identity was separated from the human admin account: `tag:ci` became `tag:deployer`, and `playbooks/fleet/deploy_key.yml` provisions a dedicated `ci-deploy` OS user (shell `/bin/bash`, passwordless sudo via `/etc/sudoers.d/ci-deploy`, CI deploy key in its `authorized_keys`). The reusable deploy workflow joins with `tags: tag:deployer` and runs Ansible with `-e ansible_user=ci-deploy`; the Tailscale policy admits `tag:deployer` to `tag:server` and `tag:appliance` as `ci-deploy`, and `sshTests` deny `root`/`suhlig`/`pi` as appropriate. The OAuth client in the Tailscale admin console must carry `tag:deployer`; the previous `suhlig` copy of the deploy key remains for break-glass until retirement. Offline `pi5` and `thermoking` get `ci-deploy` when `playbooks/fleet/deploy_key.yml` next reaches them.
 
+## `aishe` admin account on `neon` (2026-12-25)
+
+`neon`'s interactive and Ansible login account is `aishe`; `suhlig` remains on the host as break-glass. Only `neon` changed — `opus`, `soda`, and the rest of the fleet stay on `suhlig`.
+
+- The account is a plain zsh login: `aishe` with `/usr/bin/zsh`, membership in `sudo`, passwordless sudo via `/etc/sudoers.d/aishe` (mode 0440, checked with `visudo -cf`), and the local `~/.ssh/identities/aidrex/id_ed25519.pub` key in `/home/aishe/.ssh/authorized_keys`. It gets no `suhlig/dotfiles` bootstrap; `playbooks/machines/neon.yml` runs `suhlig.foundation.main` with `main_dotfiles: false`.
+- `nowak-reisen/infrastructure` provisions the account in `playbooks/machines/neon.yml` through its `admin_user` role, and its inventory reaches `neon` as `aishe`. To create `aishe` (or recover access) while `suhlig` is still available, run from `nowak-reisen/infrastructure` as `suhlig`: `ansible-playbook playbooks/machines/neon.yml -e ansible_user=suhlig --tags admin`.
+- The tailnet stays unchanged: `neon` remains in `uhlig-it`, and the workstation authenticates with the `suhlig@github` identity. The admin-to-`tag:server` policy rule lists `aishe` alongside `autogroup:nonroot` (which covers `suhlig`), and `sshTests` accept both `suhlig` and `aishe` while denying `aishe` to `tag:deployer`. `ansible_user` for `neon` in `uhlig-it/infrastructure` is `aishe`; `suhlig` stays usable with `-e ansible_user=suhlig`.
+- Verify with `ssh -o User=aishe neon` (Tailscale SSH admits the `suhlig@github` identity as OS user `aishe`) and `ansible neon -m ping` from both infrastructure repos.
+- Retiring `suhlig` on `neon` is deferred; ai-inbox entry id 21 (source key `nowak-reisen:infrastructure:suhlig-break-glass-review`) is due 2027-02-25.
+
 ## Follow-ups
 
 These are not part of the accepted decision; they are open items from the decision record and belong to later changes.
@@ -290,6 +300,10 @@ Completed 2026-12-20:
 
 - [x] Renamed `tag:ci` to `tag:deployer` in the policy, workflow, and docs, and updated the OAuth client tag.
 - [x] Added the dedicated `ci-deploy` OS user, installed its sudoers file and CI deploy key on all reachable hosts, and switched the reusable deploy workflow to run Ansible as `ci-deploy`.
+
+Completed 2026-12-25:
+
+- [x] Provisioned `aishe` on `neon` as a plain zsh admin account, switched `neon`'s `ansible_user` to it in both infrastructure repos, and allowed `aishe` in the admin-to-`tag:server` SSH rule and `sshTests` while keeping `suhlig` as break-glass.
 
 Remaining:
 

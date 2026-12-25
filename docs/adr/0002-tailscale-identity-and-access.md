@@ -1,6 +1,6 @@
 # ADR 0002: Tailscale identity, tags, and CI access
 
-Status: Accepted, 2026-12-05. The rollout procedure lives in [`docs/tailscale-identity-migration.md`](../tailscale-identity-migration.md). Amendment (2026-12-20): the ephemeral deploy tag was renamed `tag:ci` → `tag:deployer`, and CI now logs in as the dedicated `ci-deploy` OS user instead of `suhlig`; see §7.
+Status: Accepted, 2026-12-05. The rollout procedure lives in [`docs/tailscale-identity-migration.md`](../tailscale-identity-migration.md). Amendment (2026-12-20): the ephemeral deploy tag was renamed `tag:ci` → `tag:deployer`, and CI now logs in as the dedicated `ci-deploy` OS user instead of `suhlig`; see §7. Amendment (2026-12-25): `neon`'s interactive and Ansible admin account is now `aishe`; `suhlig` remains on `neon` as break-glass. The admin-to-`tag:server` `ssh` rule keeps `autogroup:nonroot` for `suhlig` and lists `aishe` explicitly, and `sshTests` assert both logins. `neon` stays in the `uhlig-it` tailnet, so the workstation identity is still `suhlig@github`; see §7.
 
 ## 1. Context
 
@@ -142,6 +142,10 @@ Completed 2026-12-19:
 Completed 2026-12-20:
 
 - [x] **Deployer identity:** renamed `tag:ci` to `tag:deployer` in the policy, workflow, and docs; `playbooks/fleet/deploy_key.yml` provisions the dedicated `ci-deploy` OS account (passwordless sudo and the CI deploy key), and the reusable deploy workflow runs Ansible as `ci-deploy`. `sshTests` now assert `tag:deployer` accepts `ci-deploy` and denies `root`/`suhlig` on servers and `pi`/`suhlig` on appliances.
+
+Completed 2026-12-25:
+
+- [x] **`aishe` on `neon`:** provisioned a plain zsh admin account `aishe` (passwordless sudo, Aishe's key) and switched `neon`'s `ansible_user` to it in both infrastructure repos. The admin `ssh` rule lists `aishe` alongside `autogroup:nonroot`, and `sshTests` accept `suhlig` and `aishe` from `suhlig@github` and deny `aishe` to `tag:deployer`. `suhlig` remains as break-glass; retiring it is tracked for 2027-02-25.
 
 Remaining:
 

@@ -33,7 +33,7 @@ tailscale_api_token_expire_days: 90
 # it with passwordless sudo and installs the deploy key below in its
 # authorized_keys. The reusable deploy workflow logs in as this account (over
 # Tailscale SSH on tag:server hosts and key-based SSH on appliances); `suhlig`
-# remains the human admin account.
+# remains the human admin account on the fleet and `aishe` on neon.
 ci_deploy_user: ci-deploy
 
 # Public half of the vault's `github.ssh_key`. Public keys are not secret;

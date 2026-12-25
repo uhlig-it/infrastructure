@@ -65,13 +65,15 @@
 			"users":  ["autogroup:nonroot", "root"]
 		},
 
-		// Admins to general-purpose servers. autogroup:nonroot covers
-		// suhlig; root is no longer admitted through Tailscale SSH.
+		// Admins to general-purpose servers. autogroup:nonroot covers suhlig
+		// (the OS account matching the suhlig@github login); aishe is
+		// explicit because neon's admin account differs from the Tailscale
+		// identity. root is no longer admitted through Tailscale SSH.
 		{
 			"action": "accept",
 			"src":    ["autogroup:admin"],
 			"dst":    ["tag:server"],
-			"users":  ["autogroup:nonroot"]
+			"users":  ["autogroup:nonroot", "aishe"]
 		},
 
 		// Server-to-server access: root for break-glass, ci-deploy for the
@@ -115,13 +117,15 @@
 	],
 
 	// SSH assertions checked by Tailscale on every policy update. The admin
-	// identity is the concrete suhlig@github login; tag:deployer is the
-	// ephemeral deploy runner, which logs in as ci-deploy.
+	// identity is the concrete suhlig@github login, which may log in as
+	// suhlig (break-glass on neon) or aishe (neon's admin account);
+	// tag:deployer is the ephemeral deploy runner, which logs in as
+	// ci-deploy.
 	"sshTests": [
 		{
 			"src":    "suhlig@github",
 			"dst":    ["tag:server"],
-			"accept": ["suhlig"],
+			"accept": ["suhlig", "aishe"],
 			"check":  [],
 			"deny":   ["root"]
 		},
@@ -130,7 +134,7 @@
 			"dst":    ["tag:server"],
 			"accept": ["ci-deploy"],
 			"check":  [],
-			"deny":   ["root", "suhlig"]
+			"deny":   ["root", "suhlig", "aishe"]
 		},
 		{
 			"src":    "suhlig@github",
