@@ -17,7 +17,7 @@ Pi-hole runs as the `pi-hole` container on `opus`, deployed by `roles/pi-hole` i
 | Password variable | `pi_hole_webpassword` in `inventory/host_vars/opus/secrets.yml` |
 | Data | `/opt/pi-hole` mounted at `/etc/pihole`; `/opt/dnsmasq.d` at `/etc/dnsmasq.d` |
 | Upstream DNS | Quad9 (`9.9.9.9`, `149.112.112.112`, `2620:fe::fe`, `2620:fe::9`) |
-| Blocklist | StevenBlack hosts, one adlist, 86,049 domains |
+| Blocklist | StevenBlack hosts, OISD Big, and HaGeZi Multi PRO; 448,796 unique blocked domains (2026-12-31) |
 | DHCP | Disabled; the Speedport remains the LAN DHCP server |
 
 Read the web password with:
