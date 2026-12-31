@@ -29,6 +29,11 @@ on:
         required: false
         type: string
         default: main
+      release_tag:
+        description: Release tag of the calling repo, passed to the playbook as release_tag
+        required: false
+        type: string
+        default: ''
     secrets:
       vault_password:
         description: Ansible vault password
@@ -109,8 +114,12 @@ jobs:
         env:
           # Ansible reads the vault password from this file.
           ANSIBLE_VAULT_PASSWORD_FILE: ${{ github.workspace }}/.vault-password
+          # Release tag of the calling repo (e.g. v0.7.0), so binary-service
+          # playbooks can derive release asset URLs without pinning a version.
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           /tmp/ansible/bin/ansible-playbook \
             -e "app_source=${{ github.workspace }}/app" \
             -e "ansible_user=ci-deploy" \
+            -e "release_tag=${RELEASE_TAG}" \
             "playbooks/services/${{ inputs.service }}.yml"

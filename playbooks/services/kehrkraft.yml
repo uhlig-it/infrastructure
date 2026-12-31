@@ -7,20 +7,32 @@
   become: true
   gather_facts: true
   vars:
-    # Released as a tarball by kehrkraft's release workflow; adjust the tag to an
-    # existing GitHub release before deploying. v0.5.0 is the first release with
-    # the hourly S3 backup feature. The SHA-256 is that of the v0.7.0 asset.
-    service_binary: https://github.com/uhlig-it/kehrkraft/releases/download/v0.7.0/kehrkraft-linux-amd64.tar.gz
-    service_binary_checksum: sha256:48d09830c58b7bdde01d5767a05ea6cda17f86bc3060cdd0ebedefdf55b3b50c
+    # The release tag arrives as the `release_tag` input from kehrkraft's
+    # release workflow (via infrastructure's deploy.yml); a manual deploy
+    # falls back to the last release deployed through this playbook.
+    kehrkraft_version: "{{ release_tag | default('v0.7.0', true) }}"
+    kehrkraft_checksum_file: "/tmp/kehrkraft-{{ kehrkraft_version }}.sha256"
     data_dir: /var/lib/kehrkraft
+  pre_tasks:
+    - name: Fetch the release's SHA-256 checksum (controller-side)
+      ansible.builtin.command:
+        cmd: >-
+          curl -fsSL --max-time 60 -o {{ kehrkraft_checksum_file }}
+          https://github.com/uhlig-it/kehrkraft/releases/download/{{ kehrkraft_version }}/kehrkraft-linux-amd64.tar.gz.sha256
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      tags: [checksum]
   roles:
     - role: uhlig-it.simple_systemd_service
       vars:
         program:
           name: kehrkraft
           description: Kehrkraft web application
-          binary: "{{ service_binary }}"
-          binary_checksum: "{{ service_binary_checksum }}"
+          binary: >-
+            https://github.com/uhlig-it/kehrkraft/releases/download/{{ kehrkraft_version }}/kehrkraft-linux-amd64.tar.gz
+          binary_checksum: >-
+            sha256:{{ (lookup('file', kehrkraft_checksum_file) | trim | split(' '))[0] }}
           runtime_user: kehrkraft
           data_dir: "{{ data_dir }}"
           # Namespaced KEHRKRAFT_* names since kehrkraft v0.2.0; RUST_LOG is a
