@@ -2,6 +2,34 @@
 
 Status: 2026-12-12, verified. The host-side checks were completed by rerunning the playbook and inspecting `opus`, Home Assistant, and the retained MQTT state. The heartbeat now reports `errors: []` and `checked 20/20`; the earlier GraphQL `statusCheckRollup` permission error is gone. The only outstanding item is the GitHub UI check that the old fine-grained PATs are deleted, which is not listable via API. Results are recorded in the report template at the end.
 
+## Root cause (do not misdiagnose this)
+
+- The notifier is `uhlig-it/github-heartbeat`, deployed on `opus` by
+  `uhlig-it/infrastructure` (`playbooks/services/github-heartbeat.yml`).
+- Every cycle it runs, per repository:
+
+  ```
+  gh pr list --repo "$repo" --state open --limit 100 \
+    --json number,title,createdAt,url,author,mergeable,statusCheckRollup
+  ```
+
+  (`heartbeat.sh:213-214`).
+- Fine-grained PATs cannot read check runs: GitHub does not offer a `Checks`
+  permission for them. On private repositories the GraphQL field
+  `statusCheckRollup.contexts` returns:
+
+  ```
+  GraphQL: Resource not accessible by personal access token
+  (repository.pullRequests.nodes.0.statusCheckRollup...)
+  ```
+
+- Public repositories are unaffected because their check runs are public. The
+  two private repos fail as soon as they have an open Renovate PR (they did,
+  from 2026-12-11: `mqtt-gpio-binary-sensor#28/#29`, `mqtt-router#36`).
+- The heartbeat treats a repository whose PR listing fails as unreadable, which
+  surfaces as the aggregated "Dependency check could not..." iOS notification.
+  It is a notifier limitation, not a repository bug.
+
 ## What changed
 
 - `vault_github_heartbeat_token` now holds a classic PAT with the `repo` scope.
@@ -24,7 +52,7 @@ Status: 2026-12-12, verified. The host-side checks were completed by rerunning t
 - The vault file is encrypted (`$ANSIBLE_VAULT;1.1;AES256`), and no plaintext
   `ghp_` / `github_pat_` token appears anywhere in the repository.
 - The playbook fallback is correct for an undefined `_uhlig_it` variable.
-- The runbook is in `docs/github-heartbeat-classic-pat-handover.md` (PR #12).
+- The runbook from PR #12 is merged into this doc; its root cause is above.
 
 ## Not verified
 
@@ -171,7 +199,7 @@ is not enough unless those tokens are recreated. If needed:
    `vault_github_heartbeat_token_uhlig_it` in the vault.
 3. Rerun `playbooks/services/github-heartbeat.yml`.
 
-The long-term fix is the application change described in the runbook: stop
+The long-term fix is an application change: stop
 requesting `statusCheckRollup` contexts on private repositories and return to
 fine-grained PATs.
 
