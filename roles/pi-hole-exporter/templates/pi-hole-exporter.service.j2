@@ -1,0 +1,33 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Pi-hole Prometheus exporter
+Documentation=https://github.com/eko/pihole-exporter
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ pi_hole_exporter_system_user }}
+Group={{ pi_hole_exporter_system_group }}
+EnvironmentFile={{ pi_hole_exporter_env_file }}
+ExecStart={{ pi_hole_exporter_binary_path }}
+SyslogIdentifier=pi-hole-exporter
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

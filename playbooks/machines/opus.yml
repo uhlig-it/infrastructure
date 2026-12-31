@@ -56,6 +56,9 @@
     - role: pi-hole
       become: true
       tags: [docker, pi-hole, container]
+    - role: pi-hole-exporter
+      become: true
+      tags: [pi-hole, pi-hole-exporter, metrics]
     - role: watchtower
       become: true
       tags: [docker, watchtower, container]

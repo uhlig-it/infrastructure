@@ -1,0 +1,7 @@
+---
+- name: pi-hole exporter restarted
+  ansible.builtin.systemd:
+    name: pi-hole-exporter
+    state: restarted
+    daemon_reload: true
+    enabled: true

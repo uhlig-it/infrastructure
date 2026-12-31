@@ -134,6 +134,10 @@ $ sudo docker exec pi-hole pihole -v
 
 Watchtower stop/start took about four seconds during an update. Because Pi-hole is now the single resolver for tailnet clients and the Speedport's upstream, that update gap is a brief DNS interruption.
 
+## Metrics
+
+[eko/pihole-exporter](https://github.com/eko/pihole-exporter) runs on `opus` as the `pi-hole-exporter` systemd service, deployed by `roles/pi-hole-exporter`. It listens on `0.0.0.0:9617` and queries the Pi-hole v6 API at `http://127.0.0.1:8280`; the exporter caches its session, so it does not re-authenticate on every scrape. The Pi-hole web password is kept in `/etc/pihole-exporter/password` (owned by the `pi-hole-exporter` service user, mode `0600`). VictoriaMetrics scrapes the exporter as the `pihole` job on `opus:9617`. Deploy it with `ansible-playbook playbooks/machines/opus.yml --tags pi-hole-exporter`. The upstream project also publishes a Grafana dashboard (10176) for these metrics.
+
 ## Opt-out
 
 Use the least disruptive path first.

@@ -44,6 +44,12 @@ scrape_configs:
     static_configs:
       - targets: [ opus:9101 ]
 
+  # Pi-hole exporter (eko/pihole-exporter on opus:9617; no auth). It talks to
+  # the local Pi-hole v6 API and reuses its session between scrapes.
+  - job_name: pihole
+    static_configs:
+      - targets: [ opus:9617 ]
+
   - job_name: gotosocial
     scheme: https
     basic_auth:

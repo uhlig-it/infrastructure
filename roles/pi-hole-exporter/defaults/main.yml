@@ -1,0 +1,43 @@
+---
+# eko/pihole-exporter: Prometheus exporter for Pi-hole (v6 API supported).
+#
+# Pinned release and per-architecture binary checksums, taken from the
+# release's .sha256.txt files. Bump the version and checksums together.
+pi_hole_exporter_version: "1.4.0"
+pi_hole_exporter_checksums:
+  amd64: "sha256:ef0340947bcee41a769c6dba99d2b331d016272b321c0216ba8accdf73a557da"
+  arm64: "sha256:73537b9e46d35dd188f77663ce27f386c423006be6251b5c710f2257f3090ee2"
+  arm: "sha256:effa15f9ed8a6da2af40fb117e4895b7a2b55457e179482da5d4727d1dbb3fd8"
+  armv6: "sha256:39df40740910f8f5043d2653840bdde932cad760af0e73e1a5b73d163427517e"
+  386: "sha256:2000c032558adf5eb7ad09e37e5ca02274f9498e209dfd71a3b8d47a5db8d4ff"
+
+pi_hole_exporter_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+  armv7l: arm
+  armv6l: armv6
+  i386: "386"
+pi_hole_exporter_arch: "{{ pi_hole_exporter_arch_map[ansible_facts['architecture']] }}"
+
+pi_hole_exporter_release_url: "https://github.com/eko/pihole-exporter/releases/download/v{{ pi_hole_exporter_version }}"
+pi_hole_exporter_asset: "pihole_exporter-linux-{{ pi_hole_exporter_arch }}"
+pi_hole_exporter_staging_dir: "/tmp/pihole-exporter-{{ pi_hole_exporter_version }}-{{ pi_hole_exporter_arch }}"
+
+pi_hole_exporter_binary_path: /usr/local/bin/pihole-exporter
+pi_hole_exporter_config_dir: /etc/pihole-exporter
+pi_hole_exporter_env_file: "{{ pi_hole_exporter_config_dir }}/env"
+pi_hole_exporter_password_file: "{{ pi_hole_exporter_config_dir }}/password"
+
+pi_hole_exporter_system_user: pi-hole-exporter
+pi_hole_exporter_system_group: pi-hole-exporter
+
+# Exporter listener, scraped by VictoriaMetrics on soda as job "pihole".
+pi_hole_exporter_bind_addr: 0.0.0.0
+pi_hole_exporter_port: 9617
+
+# Pi-hole's web interface as reachable from the host itself. The container
+# publishes its web UI on port 8280.
+pi_hole_exporter_pihole_hostname: 127.0.0.1
+pi_hole_exporter_pihole_port: 8280
+pi_hole_exporter_pihole_protocol: http
+pi_hole_exporter_top_clients_count: 10
